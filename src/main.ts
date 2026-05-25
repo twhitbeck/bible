@@ -4,6 +4,7 @@ import { flatten } from "./data/flatten.ts";
 import { Measure } from "./layout/measure.ts";
 import type { ColumnConfig } from "./layout/types.ts";
 import { Scroller } from "./view/scroller.ts";
+import { Timeline } from "./view/timeline.ts";
 import {
   parseHash,
   formatHash,
@@ -28,14 +29,19 @@ stats.className = "stats";
 stats.textContent = "loading…";
 app.appendChild(stats);
 
+const scrollRegion = document.createElement("div");
+scrollRegion.className = "scroll-region";
+app.appendChild(scrollRegion);
+
 const scrollerEl = document.createElement("div");
 scrollerEl.className = "scroller";
 const scrollerBody = document.createElement("div");
 scrollerBody.className = "scroller-body";
 scrollerEl.appendChild(scrollerBody);
-app.appendChild(scrollerEl);
+scrollRegion.appendChild(scrollerEl);
 
 const scroller = new Scroller(scrollerEl, scrollerBody);
+const timeline = new Timeline(scrollRegion, scrollerEl);
 
 // ─── Boot ────────────────────────────────────────────────────────
 const log: string[] = [];
@@ -117,6 +123,7 @@ async function applyLayout(): Promise<void> {
   const result = await measure.layout(cfg.config);
   const elapsed = performance.now() - t0;
   scroller.setLayout(items, result.tops, result.heights, result.totalHeight);
+  timeline.setLayout(items, result.tops, result.totalHeight, bible.books);
   log.push(
     `layout  outer=${cfg.outerWidth}  text=${cfg.config.columnWidth}px  totalH=${(result.totalHeight / 1000).toFixed(1)}kpx  ${result.layoutMs.toFixed(1)}ms (rt ${elapsed.toFixed(1)}ms)`,
   );
@@ -204,4 +211,4 @@ function flushStats(): void {
 }
 
 // Expose for devtools convenience.
-(window as unknown as { __bible: unknown }).__bible = { bible, items, scroller, measure };
+(window as unknown as { __bible: unknown }).__bible = { bible, items, scroller, timeline, measure };

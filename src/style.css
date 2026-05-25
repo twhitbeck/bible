@@ -75,15 +75,29 @@ body {
   max-height: 6em;
 }
 
+/* The scroll-region wraps both the scroller and the timeline so the
+   timeline can position itself absolutely against the scroller's visible
+   bounds without being subject to its scroll transform. */
+.scroll-region {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
 .scroller {
   flex: 1 1 auto;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  scrollbar-gutter: stable;
+  /* The Timeline replaces the native scrollbar. */
+  scrollbar-width: none;
   /* Respect the iOS safe-area at the bottom (home indicator). */
   padding-bottom: env(safe-area-inset-bottom);
+}
+.scroller::-webkit-scrollbar {
+  display: none;
 }
 
 .scroller-body {
@@ -177,6 +191,149 @@ body {
 .small-caps {
   font-variant: small-caps;
   letter-spacing: 0.02em;
+}
+
+/* ── Timeline scrollbar ─────────────────────────────────────────────── */
+
+.timeline {
+  position: absolute;
+  inset: 0 0 0 auto;
+  /* 44px hit zone; visible thumb sits at the right edge inside this. */
+  width: 44px;
+  /* Don't intercept scroll touches at rest on mobile. The state machine
+     widens this to the full track on scrolling/dragging. */
+  pointer-events: none;
+  /* Respect iOS safe areas (home indicator + dynamic island). */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+}
+
+.timeline-track {
+  position: absolute;
+  inset: 16px 0 16px auto;
+  width: 44px;
+  touch-action: none;
+  cursor: grab;
+}
+.timeline[data-state="dragging"] .timeline-track {
+  cursor: grabbing;
+}
+/* On coarse-pointer devices, only intercept touches when the timeline is
+   actively visible — otherwise the user can scroll-touch the right edge
+   normally. */
+.timeline[data-state="scrolling"] .timeline-track,
+.timeline[data-state="dragging"] .timeline-track {
+  pointer-events: auto;
+}
+@media (pointer: fine) {
+  /* Mouse users get persistent hover/click affordance. */
+  .timeline-track {
+    pointer-events: auto;
+  }
+  .timeline {
+    pointer-events: auto;
+  }
+}
+
+/* Visible track line — only appears in non-rest states (or on desktop hover). */
+.timeline-track::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 6px;
+  width: 2px;
+  background: var(--color-muted);
+  border-radius: 2px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+.timeline[data-state="scrolling"] .timeline-track::before,
+.timeline[data-state="dragging"] .timeline-track::before {
+  opacity: 0.35;
+}
+@media (pointer: fine) {
+  .timeline[data-state="rest"]:hover .timeline-track::before {
+    opacity: 0.25;
+  }
+}
+
+.timeline-thumb {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 28px;
+  height: 16px;
+  margin-top: -8px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.timeline-thumb::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  top: 7px;
+  width: 22px;
+  height: 2px;
+  background: var(--color-text);
+  border-radius: 2px;
+  transition: width 0.15s ease;
+}
+.timeline[data-state="scrolling"] .timeline-thumb,
+.timeline[data-state="dragging"] .timeline-thumb {
+  opacity: 1;
+}
+@media (pointer: fine) {
+  .timeline[data-state="rest"]:hover .timeline-thumb {
+    opacity: 0.7;
+  }
+}
+.timeline[data-state="dragging"] .timeline-thumb::after {
+  width: 28px;
+}
+
+.timeline-chip {
+  position: absolute;
+  top: 0;
+  right: 40px;
+  margin-top: -16px;
+  padding: 6px 12px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font:
+    13px/1.2 ui-sans-serif,
+    system-ui,
+    sans-serif;
+  color: var(--color-text);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity 0.3s ease,
+    font-size 0.15s ease,
+    padding 0.15s ease;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+}
+.timeline[data-state="scrolling"] .timeline-chip,
+.timeline[data-state="dragging"] .timeline-chip {
+  opacity: 1;
+}
+.timeline[data-state="dragging"] .timeline-chip {
+  font-size: 17px;
+  padding: 8px 14px;
+  margin-top: -20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline,
+  .timeline-track::before,
+  .timeline-thumb,
+  .timeline-thumb::after,
+  .timeline-chip {
+    transition: none;
+  }
 }
 
 /* Narrow viewports: slightly tighter scale and spacing. */
