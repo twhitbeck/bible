@@ -41,8 +41,10 @@ export class Timeline {
     this.chip.className = "timeline-chip";
     this.chip.textContent = "";
 
-    this.track.appendChild(this.thumb);
-    this.root.append(this.track, this.chip);
+    // Chip sits inside the track so it shares the same coordinate origin as
+    // the thumb — both centered on --thumb-y without any reference-frame skew.
+    this.track.append(this.thumb, this.chip);
+    this.root.append(this.track);
     host.appendChild(this.root);
 
     scroller.addEventListener("scroll", this.onScroll, { passive: true });
@@ -110,8 +112,9 @@ export class Timeline {
     const inset = 4;
     const usableH = Math.max(0, trackH - inset * 2);
     const thumbY = inset + frac * usableH;
-    this.thumb.style.transform = `translateY(${thumbY}px)`;
-    this.chip.style.transform = `translateY(${thumbY}px)`;
+    // Single source of truth for the y position; CSS handles centering for
+    // both the thumb (fixed height) and the chip (variable height).
+    this.root.style.setProperty("--thumb-y", `${thumbY}px`);
 
     // Chip text: current anchor.
     const anchor = findAnchor(this.anchors, scrollTop);

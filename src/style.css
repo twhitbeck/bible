@@ -264,7 +264,11 @@ body {
   right: 0;
   width: 28px;
   height: 16px;
-  margin-top: -8px;
+  /* Translate by --thumb-y, then center on that position by translating
+     back by half the element's own height. Stacking two translateY()s
+     keeps the percentage resolution per-transform-function and avoids
+     calc() ambiguity around length/percentage mixing. */
+  transform: translateY(var(--thumb-y, 0px)) translateY(-50%);
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.3s ease;
@@ -296,8 +300,7 @@ body {
 .timeline-chip {
   position: absolute;
   top: 0;
-  right: 40px;
-  margin-top: -16px;
+  right: 36px;
   padding: 6px 12px;
   background: var(--color-bg);
   border: 1px solid var(--color-border);
@@ -310,6 +313,9 @@ body {
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
+  /* Translate by --thumb-y, then center on that position via -50% of
+     own height. See .timeline-thumb for the rationale on stacking. */
+  transform: translateY(var(--thumb-y, 0px)) translateY(-50%);
   transition:
     opacity 0.3s ease,
     font-size 0.15s ease,
@@ -323,7 +329,29 @@ body {
 .timeline[data-state="dragging"] .timeline-chip {
   font-size: 17px;
   padding: 8px 14px;
-  margin-top: -20px;
+}
+
+/* Right-pointing arrow on the chip — two triangles for a 1px border match. */
+.timeline-chip::before,
+.timeline-chip::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  border-style: solid;
+  border-color: transparent;
+  pointer-events: none;
+}
+.timeline-chip::before {
+  right: -7px;
+  margin-top: -7px;
+  border-width: 7px 0 7px 7px;
+  border-left-color: var(--color-border);
+}
+.timeline-chip::after {
+  right: -6px;
+  margin-top: -6px;
+  border-width: 6px 0 6px 6px;
+  border-left-color: var(--color-bg);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -331,7 +359,9 @@ body {
   .timeline-track::before,
   .timeline-thumb,
   .timeline-thumb::after,
-  .timeline-chip {
+  .timeline-chip,
+  .timeline-chip::before,
+  .timeline-chip::after {
     transition: none;
   }
 }
