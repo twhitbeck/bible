@@ -1,27 +1,72 @@
-import type { Book, Chapter, Block, Segment } from '../src/data/types.ts';
+import type { Book, Chapter, Block, Segment } from "../src/data/types.ts";
 
 const PROSE_MARKERS = new Set([
-  'p', 'm', 'mi', 'pi', 'pi1', 'pi2', 'pi3',
-  'nb', 'li', 'li1', 'li2', 'li3',
-  'pc', 'pr', 'pmo', 'pm', 'pmc', 'pmr', 'cls',
+  "p",
+  "m",
+  "mi",
+  "pi",
+  "pi1",
+  "pi2",
+  "pi3",
+  "nb",
+  "li",
+  "li1",
+  "li2",
+  "li3",
+  "pc",
+  "pr",
+  "pmo",
+  "pm",
+  "pmc",
+  "pmr",
+  "cls",
 ]);
 const POETRY_INDENT: Record<string, 1 | 2 | 3> = {
-  q: 1, q1: 1, q2: 2, q3: 3,
-  qm: 1, qm1: 1, qm2: 2, qm3: 3,
+  q: 1,
+  q1: 1,
+  q2: 2,
+  q3: 3,
+  qm: 1,
+  qm1: 1,
+  qm2: 2,
+  qm3: 3,
 };
 // Markers whose entire line is dropped (book metadata + editorial headings + refs).
 const DROP_LINE = new Set([
-  'id', 'ide', 'h', 'rem', 'sts', 'usfm',
-  'toc1', 'toc2', 'toc3',
-  'mt', 'mt1', 'mt2', 'mt3', 'mt4',
-  'ms', 'ms1', 'ms2', 'mr',
-  's', 's1', 's2', 's3', 's4', 'sr', 'sp',
-  'r', 'cl', 'cp', 'iex',
+  "id",
+  "ide",
+  "h",
+  "rem",
+  "sts",
+  "usfm",
+  "toc1",
+  "toc2",
+  "toc3",
+  "mt",
+  "mt1",
+  "mt2",
+  "mt3",
+  "mt4",
+  "ms",
+  "ms1",
+  "ms2",
+  "mr",
+  "s",
+  "s1",
+  "s2",
+  "s3",
+  "s4",
+  "sr",
+  "sp",
+  "r",
+  "cl",
+  "cp",
+  "iex",
 ]);
 // Inline markers whose styling we preserve.
-const INLINE_STYLE: Record<string, 'added' | 'small-caps'> = {
-  add: 'added',
-  sc: 'small-caps',
+const INLINE_STYLE: Record<string, "added" | "small-caps"> = {
+  add: "added",
+  sc: "small-caps",
 };
 
 export function parseUsfm(id: string, name: string, source: string): Book {
@@ -30,8 +75,8 @@ export function parseUsfm(id: string, name: string, source: string): Book {
   let currentBlock: Block | null = null;
 
   const ensureBlock = () => {
-    if (!currentBlock || currentBlock.kind === 'stanza-break') {
-      currentBlock = { kind: 'prose', segments: [] };
+    if (!currentBlock || currentBlock.kind === "stanza-break") {
+      currentBlock = { kind: "prose", segments: [] };
       currentChapter?.blocks.push(currentBlock);
     }
   };
@@ -46,9 +91,9 @@ export function parseUsfm(id: string, name: string, source: string): Book {
     if (!currentChapter) return;
     ensureBlock();
     const block = currentBlock!;
-    if (block.kind === 'stanza-break') return;
+    if (block.kind === "stanza-break") return;
     if (initialVerseNum !== undefined) {
-      block.segments.push({ kind: 'verse', num: initialVerseNum });
+      block.segments.push({ kind: "verse", num: initialVerseNum });
     }
     // Split on any mid-line \v markers.
     const re = /\\v\s+(\d+)\s*/g;
@@ -57,7 +102,7 @@ export function parseUsfm(id: string, name: string, source: string): Book {
     while ((m = re.exec(text)) !== null) {
       const chunk = text.slice(last, m.index);
       for (const s of parseInline(chunk)) block.segments.push(s);
-      block.segments.push({ kind: 'verse', num: parseInt(m[1]!, 10) });
+      block.segments.push({ kind: "verse", num: parseInt(m[1]!, 10) });
       last = m.index + m[0].length;
     }
     for (const s of parseInline(text.slice(last))) block.segments.push(s);
@@ -66,7 +111,7 @@ export function parseUsfm(id: string, name: string, source: string): Book {
   for (const raw of source.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
-    if (!line.startsWith('\\')) {
+    if (!line.startsWith("\\")) {
       // Bare continuation text.
       appendContent(line);
       continue;
@@ -74,28 +119,28 @@ export function parseUsfm(id: string, name: string, source: string): Book {
     const m = /^\\(\S+?)(\s+(.*))?$/.exec(line);
     if (!m) continue;
     const marker = m[1]!;
-    const rest = m[3]?.trim() ?? '';
+    const rest = m[3]?.trim() ?? "";
 
-    if (marker === 'c') {
+    if (marker === "c") {
       const num = parseInt(rest, 10);
       if (Number.isFinite(num)) {
         currentChapter = { num, blocks: [] };
         chapters.push(currentChapter);
         currentBlock = null;
       }
-    } else if (marker === 'v') {
+    } else if (marker === "v") {
       const vm = /^(\d+)\s*(.*)$/.exec(rest);
       if (vm) appendContent(vm[2]!, parseInt(vm[1]!, 10));
-    } else if (marker === 'b') {
-      pushBlock({ kind: 'stanza-break' });
-    } else if (marker === 'd') {
-      pushBlock({ kind: 'superscription', segments: [] });
+    } else if (marker === "b") {
+      pushBlock({ kind: "stanza-break" });
+    } else if (marker === "d") {
+      pushBlock({ kind: "superscription", segments: [] });
       if (rest) appendContent(rest);
     } else if (marker in POETRY_INDENT) {
-      pushBlock({ kind: 'poetry', indent: POETRY_INDENT[marker]!, segments: [] });
+      pushBlock({ kind: "poetry", indent: POETRY_INDENT[marker]!, segments: [] });
       if (rest) appendContent(rest);
     } else if (PROSE_MARKERS.has(marker)) {
-      pushBlock({ kind: 'prose', segments: [] });
+      pushBlock({ kind: "prose", segments: [] });
       if (rest) appendContent(rest);
     } else if (DROP_LINE.has(marker)) {
       // Drop the whole line (and any continuation will be handled by the
@@ -109,60 +154,58 @@ export function parseUsfm(id: string, name: string, source: string): Book {
 }
 
 function cleanChapter(ch: Chapter): Chapter {
-  const blocks = ch.blocks
-    .map(cleanBlock)
-    .filter(b => b !== null) as Block[];
+  const blocks = ch.blocks.map(cleanBlock).filter((b) => b !== null) as Block[];
   return { num: ch.num, blocks };
 }
 
 function cleanBlock(b: Block): Block | null {
-  if (b.kind === 'stanza-break') return b;
+  if (b.kind === "stanza-break") return b;
   const segments = compactSegments(b.segments);
   if (segments.length === 0) return null;
-  if (segments.every(s => s.kind === 'text' && !s.text.trim())) return null;
+  if (segments.every((s) => s.kind === "text" && !s.text.trim())) return null;
   return { ...b, segments } as Block;
 }
 
 function compactSegments(segs: Segment[]): Segment[] {
   const out: Segment[] = [];
   for (const s of segs) {
-    if (s.kind === 'text') {
-      const text = s.text.replace(/\s+/g, ' ');
+    if (s.kind === "text") {
+      const text = s.text.replace(/\s+/g, " ");
       if (!text) continue;
       const prev = out[out.length - 1];
-      if (prev?.kind === 'text' && prev.style === s.style) {
+      if (prev?.kind === "text" && prev.style === s.style) {
         // Merge adjacent same-style text runs, preserving exactly one space between.
-        prev.text = (prev.text.replace(/\s+$/, '') + ' ' + text.replace(/^\s+/, ''));
+        prev.text = prev.text.replace(/\s+$/, "") + " " + text.replace(/^\s+/, "");
         continue;
       }
-      out.push({ kind: 'text', text, ...(s.style ? { style: s.style } : {}) });
+      out.push({ kind: "text", text, ...(s.style ? { style: s.style } : {}) });
     } else {
       out.push(s);
     }
   }
   // Trim outer whitespace from the first and last text runs.
   const first = out[0];
-  if (first?.kind === 'text') first.text = first.text.replace(/^\s+/, '');
+  if (first?.kind === "text") first.text = first.text.replace(/^\s+/, "");
   const lastIdx = out.length - 1;
   const last = out[lastIdx];
-  if (last?.kind === 'text') last.text = last.text.replace(/\s+$/, '');
+  if (last?.kind === "text") last.text = last.text.replace(/\s+$/, "");
   return out;
 }
 
 function parseInline(text: string): Segment[] {
   const out: Segment[] = [];
   let i = 0;
-  let buf = '';
+  let buf = "";
 
   const flush = () => {
     if (buf) {
-      out.push({ kind: 'text', text: buf });
-      buf = '';
+      out.push({ kind: "text", text: buf });
+      buf = "";
     }
   };
 
   while (i < text.length) {
-    if (text[i] !== '\\') {
+    if (text[i] !== "\\") {
       buf += text[i++];
       continue;
     }
@@ -191,8 +234,8 @@ function parseInline(text: string): Segment[] {
     const style = INLINE_STYLE[marker];
     const innerSegs = parseInline(inner);
     for (const s of innerSegs) {
-      if (s.kind === 'text' && style) {
-        out.push({ kind: 'text', text: s.text, style });
+      if (s.kind === "text" && style) {
+        out.push({ kind: "text", text: s.text, style });
       } else {
         out.push(s);
       }

@@ -6,7 +6,7 @@ A single virtualized scroll view of the entire Bible (~750k words, ~31k verses, 
 
 Network is not a constraint on the steady-state experience — only first-install matters, and even there we're optimizing for "good enough to feel native," not for the smallest possible payload.
 
-**Scope for v1: biblical text, book titles, chapter numbers, and verse numbers — beautifully set.** Each book begins with its title (e.g. "Genesis"); each chapter is marked inline by its number (large numeral at the start of the chapter, drop-cap style); everything between is the text proper. *Formatting fidelity is a v1 requirement*, not a polish item:
+**Scope for v1: biblical text, book titles, chapter numbers, and verse numbers — beautifully set.** Each book begins with its title (e.g. "Genesis"); each chapter is marked inline by its number (large numeral at the start of the chapter, drop-cap style); everything between is the text proper. _Formatting fidelity is a v1 requirement_, not a polish item:
 
 - Prose paragraphs preserved as paragraphs (no flattening).
 - **Poetry lines preserved with indent levels** (USFM `\q1` / `\q2` / `\q3`) and **explicit stanza breaks** (USFM `\b`). Psalms must read like Psalms.
@@ -39,13 +39,13 @@ Other public-domain / freely-licensed options the pluggable design keeps open: *
 
 Yes — three relevant ones:
 
-| Format | What it is | Fit for us |
-|---|---|---|
-| **USFM** | Plaintext markers (`\c 1`, `\v 1`, `\p`, `\q1`, ...). De facto authoring format used by translators. | Source of truth, but verbose to parse. |
-| **USX** | XML serialization of USFM. | Easier to walk than USFM, still verbose. |
-| **OSIS** | XML standard for scripture interchange. | Common but heavyweight. |
+| Format   | What it is                                                                                           | Fit for us                               |
+| -------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| **USFM** | Plaintext markers (`\c 1`, `\v 1`, `\p`, `\q1`, ...). De facto authoring format used by translators. | Source of truth, but verbose to parse.   |
+| **USX**  | XML serialization of USFM.                                                                           | Easier to walk than USFM, still verbose. |
+| **OSIS** | XML standard for scripture interchange.                                                              | Common but heavyweight.                  |
 
-**We need to parse USFM directly** (or USX), *not* consume a flattened verse-keyed JSON mirror. Why: the typical `{book, chapter, verse, text}` JSON shape strips every paragraph marker — `\q1`, `\q2`, `\b`, `\add`, `\nd` — and with them every cue needed to set the text beautifully. A poem that was authored as four stanzas across three indent levels comes back as a numbered prose blob.
+**We need to parse USFM directly** (or USX), _not_ consume a flattened verse-keyed JSON mirror. Why: the typical `{book, chapter, verse, text}` JSON shape strips every paragraph marker — `\q1`, `\q2`, `\b`, `\add`, `\nd` — and with them every cue needed to set the text beautifully. A poem that was authored as four stanzas across three indent levels comes back as a numbered prose blob.
 
 Plan: parse USFM once at build time into our own structured JSON, ship that as a static asset, parse with `JSON.parse` at boot.
 
@@ -53,25 +53,25 @@ Target JSON shape:
 
 ```ts
 type Bible = {
-  translation: string;          // "KJV"
+  translation: string; // "KJV"
   books: Book[];
 };
 type Book = {
-  id: string;                   // "GEN"
-  name: string;                 // "Genesis"
+  id: string; // "GEN"
+  name: string; // "Genesis"
   chapters: Chapter[];
 };
 type Chapter = {
-  num: number;                  // 1-based
+  num: number; // 1-based
   blocks: Block[];
 };
 
 // A block is a single laid-out unit: a prose paragraph, a poetic line,
 // a psalm-style superscription, or an explicit stanza break.
 type Block =
-  | { kind: "prose";          segments: Segment[] }
-  | { kind: "poetry";         indent: 1 | 2 | 3; segments: Segment[] }
-  | { kind: "superscription"; segments: Segment[] }  // e.g. "A Psalm of David"
+  | { kind: "prose"; segments: Segment[] }
+  | { kind: "poetry"; indent: 1 | 2 | 3; segments: Segment[] }
+  | { kind: "superscription"; segments: Segment[] } // e.g. "A Psalm of David"
   | { kind: "stanza-break" };
 
 // A segment is a run within a block: a verse-number marker, plain text,
@@ -79,24 +79,24 @@ type Block =
 // <em> / <span class="small-caps">.
 type Segment =
   | { kind: "verse"; num: number }
-  | { kind: "text";  text: string; style?: "added" | "small-caps" };
+  | { kind: "text"; text: string; style?: "added" | "small-caps" };
 ```
 
 What the build script keeps and what it drops (mapping verified against the CPB USFM source — see §5):
 
-| USFM marker | Becomes |
-|---|---|
-| `\p`, `\m` | `{ kind: "prose" }` block |
-| `\q1`, `\q2`, `\q3` | `{ kind: "poetry", indent: 1/2/3 }` block |
-| `\b` | `{ kind: "stanza-break" }` block |
-| `\d` (psalm/superscription) | `{ kind: "superscription" }` block |
-| `\v N` | `{ kind: "verse", num: N }` segment |
-| `\add ... \add*` | `{ kind: "text", style: "added" }` segment |
-| `\sc ... \sc*` (small caps — used by CPB for both the divine name and opening-text styling) | `{ kind: "text", style: "small-caps" }` segment |
-| `\s`, `\s1`, `\s2`, `\ms`, `\r` (headings, refs) | **dropped** |
-| `\f ... \f*`, `\x ... \x*` (footnotes, cross-refs) | **dropped** |
-| `\wj ... \wj*` (red letter, if present) | text kept, style dropped |
-| `\c N` | recorded as chapter boundary; emitted as a `chapter-num` item by `flatten.ts` |
+| USFM marker                                                                                 | Becomes                                                                       |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `\p`, `\m`                                                                                  | `{ kind: "prose" }` block                                                     |
+| `\q1`, `\q2`, `\q3`                                                                         | `{ kind: "poetry", indent: 1/2/3 }` block                                     |
+| `\b`                                                                                        | `{ kind: "stanza-break" }` block                                              |
+| `\d` (psalm/superscription)                                                                 | `{ kind: "superscription" }` block                                            |
+| `\v N`                                                                                      | `{ kind: "verse", num: N }` segment                                           |
+| `\add ... \add*`                                                                            | `{ kind: "text", style: "added" }` segment                                    |
+| `\sc ... \sc*` (small caps — used by CPB for both the divine name and opening-text styling) | `{ kind: "text", style: "small-caps" }` segment                               |
+| `\s`, `\s1`, `\s2`, `\ms`, `\r` (headings, refs)                                            | **dropped**                                                                   |
+| `\f ... \f*`, `\x ... \x*` (footnotes, cross-refs)                                          | **dropped**                                                                   |
+| `\wj ... \wj*` (red letter, if present)                                                     | text kept, style dropped                                                      |
+| `\c N`                                                                                      | recorded as chapter boundary; emitted as a `chapter-num` item by `flatten.ts` |
 
 CPB uses only `\q1` (flat poetry). The `indent: 1 | 2 | 3` type stays so other translations can populate it later.
 
@@ -105,6 +105,7 @@ This is small enough to gzip well (a full Bible in plain JSON is ~4–5 MB; gzip
 ### 1c. About `chenglou/pretext`
 
 It's a perfect fit. `pretext`:
+
 - Measures multi-line text height **without DOM reflow** (it uses canvas to cache segment widths, then does pure arithmetic for line-breaking).
 - Exposes `prepare(text, fontSpec)` once, then `layout(prepared, maxWidth, lineHeight)` is cheap and pure.
 - Handles different scripts and breaking rules.
@@ -122,22 +123,41 @@ Vanilla TypeScript + Vite (already scaffolded). No framework. Three layers.
 - **`bible.json`** — preprocessed, served from `public/`. Built once via a script (`scripts/build-bible.ts`) that pulls the chosen translation's source (USFM or upstream JSON), normalizes it to the shape above, and writes the file. Build step is offline, not part of `vite dev`.
 - **`loader.ts`** — `loadBible(url): Promise<Bible>`. Plain fetch + `JSON.parse`. ~1.3 MB gzipped is fine for a single fetch on app boot; we can revisit streaming later if startup feels slow.
 - **`flatten.ts`** — turns the nested `Bible` into a flat array of layout items:
+
   ```ts
   type Item =
-    | { kind: "book-title";     bookIdx: number; name: string }
-    | { kind: "chapter-num";    bookIdx: number; chapter: number }
-    | { kind: "superscription"; bookIdx: number; chapter: number;
-                                segments: Segment[]; plainText: string }
-    | { kind: "prose";          bookIdx: number; chapter: number;
-                                firstVerse: number; lastVerse: number;
-                                segments: Segment[]; plainText: string }
-    | { kind: "poetry";         bookIdx: number; chapter: number;
-                                firstVerse: number; lastVerse: number;
-                                indent: 1 | 2 | 3;
-                                segments: Segment[]; plainText: string }
-    | { kind: "stanza-break";   bookIdx: number; chapter: number };
+    | { kind: "book-title"; bookIdx: number; name: string }
+    | { kind: "chapter-num"; bookIdx: number; chapter: number }
+    | {
+        kind: "superscription";
+        bookIdx: number;
+        chapter: number;
+        segments: Segment[];
+        plainText: string;
+      }
+    | {
+        kind: "prose";
+        bookIdx: number;
+        chapter: number;
+        firstVerse: number;
+        lastVerse: number;
+        segments: Segment[];
+        plainText: string;
+      }
+    | {
+        kind: "poetry";
+        bookIdx: number;
+        chapter: number;
+        firstVerse: number;
+        lastVerse: number;
+        indent: 1 | 2 | 3;
+        segments: Segment[];
+        plainText: string;
+      }
+    | { kind: "stanza-break"; bookIdx: number; chapter: number };
   ```
-  One `chapter-num` item is emitted at the start of each chapter (including chapter 1, immediately after the book title). `plainText` is the input to `pretext.prepare`. Book titles, chapter numbers, and stanza breaks have fixed heights from CSS. Prose and poetry items get measured — poetry at a *narrower* width than prose to account for indentation.
+
+  One `chapter-num` item is emitted at the start of each chapter (including chapter 1, immediately after the book title). `plainText` is the input to `pretext.prepare`. Book titles, chapter numbers, and stanza breaks have fixed heights from CSS. Prose and poetry items get measured — poetry at a _narrower_ width than prose to account for indentation.
 
   Open question: should the chapter-1 marker be suppressed (since the book title already implies it)? Traditional Bibles vary. Default: render it, but make it visually subordinate; revisit during typography.
 
@@ -147,6 +167,7 @@ Vanilla TypeScript + Vite (already scaffolded). No framework. Three layers.
 
 - **`measure.worker.ts`** — wraps `pretext`. On boot, receives the loaded `Bible` JSON; iterates items and calls `prepare(plainText, fontSpec)`; reports progress so the UI can show a brief "preparing…" state on first load (then cache the prepared result in IndexedDB so subsequent loads skip it).
 - **`layoutAtWidth(width)`** — given a column width, returns:
+
   ```ts
   type Sized = { item: Item; height: number; top: number };
   type Layout = {
@@ -157,6 +178,7 @@ Vanilla TypeScript + Vite (already scaffolded). No framework. Three layers.
     findFirstVisible(y: number): number;
   };
   ```
+
   Heights, by item kind:
   - **prose**: `pretext.layout(prepared, columnWidth, lineHeight)` plus paragraph spacing.
   - **poetry**: `pretext.layout(prepared, columnWidth - indentPx * indentLevel, lineHeight)` plus tighter intra-stanza spacing. Indented poetry lines wrap to a "hanging indent" visually: the wrap continuation aligns with the indent, not the margin. Concretely: we measure at the narrower width and offset the whole block to the right.
@@ -166,6 +188,7 @@ Vanilla TypeScript + Vite (already scaffolded). No framework. Three layers.
   - **stanza-break**: fixed CSS height (≈ 0.5–1 line of body text).
 
   We also need to handle inline styled segments — `\add` and `\nd` text runs don't change line-breaking widths significantly (italic and small-caps glyphs are close to roman widths) but for correctness we measure with the styled font spec. In practice we can measure with roman and accept a sub-pixel error; revisit if it causes off-by-one wraps.
+
 - **Width changes** (resize, orientation flip) trigger a worker relayout. The main thread keeps showing the previous layout until the new one returns; we then atomically swap and re-anchor scroll to the user's previous chapter/verse so the page doesn't visually jump.
 
 ### 2c. View (`src/view/`)
@@ -274,15 +297,16 @@ JSON size is not a hard cap given the offline model — ship the structured form
 
 ## 5. Build & data prep
 
-- `scripts/build-bible.ts`: node script, run via `pnpm run build:bible <translation>`. Reads upstream **USFM** for the named translation, parses it, emits `public/bible-<id>.json` (e.g. `bible-kjv.json`). Runs offline; output is committed. We are *not* fetching scripture at runtime.
+- `scripts/build-bible.ts`: node script, run via `pnpm run build:bible <translation>`. Reads upstream **USFM** for the named translation, parses it, emits `public/bible-<id>.json` (e.g. `bible-kjv.json`). Runs offline; output is committed. We are _not_ fetching scripture at runtime.
 - A registry maps translation id → upstream USFM source. Adding a translation means adding a registry entry, not editing the viewer.
-- USFM parsing: use an existing library (`usfm-grammar` or `usfm-js`) rather than writing one — USFM has enough edge cases that hand-rolling is a tarpit. The build script's real job is the *projection* from the parsed tree into our `Block`/`Segment` shape.
+- USFM parsing: use an existing library (`usfm-grammar` or `usfm-js`) rather than writing one — USFM has enough edge cases that hand-rolling is a tarpit. The build script's real job is the _projection_ from the parsed tree into our `Block`/`Segment` shape.
 
 ### KJV source: chosen
 
 **`https://ebible.org/Scriptures/engkjvcpb_usfm.zip`** — F.H.A. Scrivener's 1873 Cambridge Paragraph Bible. eBible.org distributes it as a USFM zip (~1.8 MB), one file per book.
 
 Verified by spot-checking Psalm 23, Genesis 1, Job 38, Isaiah 40:
+
 - Poetry preserved as `\q1` lines (5,362 of them in Psalms alone).
 - Stanza breaks (`\b`) preserved (140 in Psalms).
 - Translator-added italics (`\add`) preserved (1,774 in Psalms; pervasive in Genesis).
@@ -293,6 +317,7 @@ Verified by spot-checking Psalm 23, Genesis 1, Job 38, Isaiah 40:
 License: **public domain outside the UK.** The UK "letters patent" restriction is about printing rights inside the UK and does not affect a US-served webapp.
 
 Build script flow:
+
 1. `pnpm run build:bible kjv` → downloads the zip if not present, extracts to a cache dir.
 2. Parses each book's USFM with `usfm-grammar`.
 3. Projects into our `Block`/`Segment` shape per the marker table in §1b.
@@ -317,6 +342,7 @@ Each phase ends in something runnable.
 **Phase 5 — PWA shell.** Manifest, icons, service worker that precaches everything, IndexedDB caching of prepared layout, last-read-position persistence in `localStorage`, update flow. Verify "add to home screen" works on iOS and Android, and that pulling the network plug doesn't break the app. This is small in code but worth its own phase because mobile-first means offline-first.
 
 **Phase 6 — polish.** Typography pass — this is the soul of the project:
+
 - Body font selection (a real book face: e.g. EB Garamond, Source Serif, Crimson). Self-host with WOFF2, subset to Latin + small-caps glyphs to keep weight down for mobile.
 - Italic for `\add` runs; small-caps for `\nd` (use real small-caps from the font, not `font-variant: small-caps` synthetic).
 - Verse-number styling (small, muted, superscript, non-selectable when copying).
@@ -333,10 +359,10 @@ Each phase ends in something runnable.
 
 ## 7. Open questions
 
-*(none currently — source is chosen, mobile is the priority, PWA is in scope)*
+_(none currently — source is chosen, mobile is the priority, PWA is in scope)_
 
 ---
 
 ## 8. Out of scope (for v1)
 
-Audio, multi-version side-by-side, search, highlighting/notes, sharing, study notes, devotional plans, account/sync. The point of v1 is *one beautiful continuous scroll of one translation with a delightful timeline*.
+Audio, multi-version side-by-side, search, highlighting/notes, sharing, study notes, devotional plans, account/sync. The point of v1 is _one beautiful continuous scroll of one translation with a delightful timeline_.

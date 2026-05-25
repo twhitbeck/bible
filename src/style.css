@@ -33,9 +33,18 @@
   }
 }
 
-*, *::before, *::after { box-sizing: border-box; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
-html, body { margin: 0; padding: 0; height: 100%; }
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
 
 body {
   overscroll-behavior: contain;
@@ -54,7 +63,9 @@ body {
 /* Phase-3 debug stats bar pinned at top; remove for Phase 6. */
 .stats {
   flex: 0 0 auto;
-  font: 11px/1.4 ui-monospace, monospace;
+  font:
+    11px/1.4 ui-monospace,
+    monospace;
   color: var(--color-muted);
   padding: 8px 16px;
   border-bottom: 1px solid var(--color-border);
@@ -92,7 +103,9 @@ body {
 
 .book-title {
   height: var(--book-title-height);
-  font: 500 32px/1.2 Georgia, serif;
+  font:
+    500 32px/1.2 Georgia,
+    serif;
   text-align: center;
   margin: 0;
   display: flex;
@@ -103,7 +116,9 @@ body {
 
 .chapter-num {
   height: var(--chapter-num-height);
-  font: 300 56px/1 Georgia, serif;
+  font:
+    300 56px/1 Georgia,
+    serif;
   color: var(--color-muted);
   text-align: center;
   margin: 0;
@@ -135,9 +150,15 @@ body {
   line-height: var(--line-height);
 }
 
-.poetry.q1 { margin-left: calc(var(--poetry-indent) * 1); }
-.poetry.q2 { margin-left: calc(var(--poetry-indent) * 2); }
-.poetry.q3 { margin-left: calc(var(--poetry-indent) * 3); }
+.poetry.q1 {
+  margin-left: calc(var(--poetry-indent) * 1);
+}
+.poetry.q2 {
+  margin-left: calc(var(--poetry-indent) * 2);
+}
+.poetry.q3 {
+  margin-left: calc(var(--poetry-indent) * 3);
+}
 
 .stanza-break {
   height: var(--stanza-break-height);
@@ -171,6 +192,10 @@ body {
     --chapter-num-height: 72px;
     --stanza-break-height: 12px;
   }
-  .book-title { font-size: 28px; }
-  .chapter-num { font-size: 48px; }
+  .book-title {
+    font-size: 28px;
+  }
+  .chapter-num {
+    font-size: 48px;
+  }
 }
