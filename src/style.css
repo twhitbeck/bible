@@ -366,6 +366,30 @@ body {
   }
 }
 
+/* ── PWA update banner ──────────────────────────────────────────────── */
+
+.sw-update-banner {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  background: var(--color-text);
+  color: var(--color-bg);
+  border: 0;
+  border-radius: 999px;
+  font:
+    13px/1 ui-sans-serif,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  z-index: 100;
+}
+.sw-update-banner:hover {
+  opacity: 0.9;
+}
+
 /* Narrow viewports: slightly tighter scale and spacing. */
 @media (max-width: 599px) {
   :root {

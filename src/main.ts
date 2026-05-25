@@ -5,6 +5,7 @@ import { Measure } from "./layout/measure.ts";
 import type { ColumnConfig } from "./layout/types.ts";
 import { Scroller } from "./view/scroller.ts";
 import { Timeline } from "./view/timeline.ts";
+import { registerServiceWorker } from "./pwa/register.ts";
 import {
   parseHash,
   formatHash,
@@ -212,3 +213,6 @@ function flushStats(): void {
 
 // Expose for devtools convenience.
 (window as unknown as { __bible: unknown }).__bible = { bible, items, scroller, timeline, measure };
+
+// PWA: register the service worker after the page is interactive.
+registerServiceWorker();
