@@ -2,6 +2,7 @@
 import { prepare, layout, type PreparedText } from "@chenglou/pretext";
 import { loadBible } from "../data/loader.ts";
 import { flatten, type Item } from "../data/flatten.ts";
+import { getCached, setCached, pruneOthers } from "./cache.ts";
 import type { WorkerRequest, WorkerResponse } from "./types.ts";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -12,12 +13,25 @@ let prepared: (PreparedText | null)[] = [];
 // Track the font specs prepare() was last called with, so layout knows whether to re-prepare.
 let preparedBodyFont = "";
 let preparedItalicFont = "";
+let lastBibleUrl = "";
+
+/** Fingerprints the items array — changes whenever the bible content changes. */
+function contentFingerprint(items: Item[]): string {
+  let len = 0;
+  for (const it of items) if ("plainText" in it) len += it.plainText.length;
+  return `${items.length}.${len}`;
+}
+
+function cacheKey(bibleUrl: string, bodyFont: string, italicFont: string, fp: string): string {
+  return `${bibleUrl}::${bodyFont}::${italicFont}::${fp}`;
+}
 
 self.addEventListener("message", async (e: MessageEvent<WorkerRequest>) => {
   const msg = e.data;
   try {
     if (msg.type === "init") {
       const t0 = performance.now();
+      lastBibleUrl = msg.bibleUrl;
       const bible = await loadBible(msg.bibleUrl);
       items = flatten(bible);
       prepared = Array.from({ length: items.length }, () => null);
@@ -33,13 +47,25 @@ self.addEventListener("message", async (e: MessageEvent<WorkerRequest>) => {
       // Re-prepare if fonts changed since last layout (cheap if unchanged).
       const { bodyFont, italicFont } = msg.config;
       if (bodyFont !== preparedBodyFont || italicFont !== preparedItalicFont) {
-        for (let i = 0; i < items.length; i++) {
-          const it = items[i]!;
-          if (it.kind === "prose" || it.kind === "poetry") {
-            prepared[i] = prepare(it.plainText, bodyFont);
-          } else if (it.kind === "superscription") {
-            prepared[i] = prepare(it.plainText, italicFont);
+        const fp = contentFingerprint(items);
+        const key = cacheKey(lastBibleUrl, bodyFont, italicFont, fp);
+        const cached = await getCached(key);
+        if (cached && cached.length === items.length) {
+          prepared = cached as (PreparedText | null)[];
+        } else {
+          for (let i = 0; i < items.length; i++) {
+            const it = items[i]!;
+            if (it.kind === "prose" || it.kind === "poetry") {
+              prepared[i] = prepare(it.plainText, bodyFont);
+            } else if (it.kind === "superscription") {
+              prepared[i] = prepare(it.plainText, italicFont);
+            }
           }
+          // Write-through cache; don't block the layout response.
+          void (async () => {
+            await setCached(key, prepared);
+            await pruneOthers(key);
+          })();
         }
         preparedBodyFont = bodyFont;
         preparedItalicFont = italicFont;
