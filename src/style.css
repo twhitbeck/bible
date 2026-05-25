@@ -4,88 +4,149 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+
+  /* Typography tokens — JS sets these to match what the worker measured. */
+  --column-width: 576px;
+  --body-font: 18px/1.55 Georgia, serif;
+  --italic-font: italic 16px/1.45 Georgia, serif;
+  --line-height: 28px;
+  --paragraph-spacing: 12px;
+  --poetry-indent: 20px;
+  --book-title-height: 96px;
+  --chapter-num-height: 88px;
+  --stanza-break-height: 14px;
+
+  --color-text: #111;
+  --color-muted: #888;
+  --color-bg: #fff;
+  --color-border: #eee;
 }
 
-*, *::before, *::after {
-  box-sizing: border-box;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-text: #e8e6e1;
+    --color-muted: #6b6b6b;
+    --color-bg: #0f0f10;
+    --color-border: #1f1f22;
+  }
 }
 
-html, body {
-  margin: 0;
-  padding: 0;
-  height: 100%;
-}
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; height: 100%; }
 
 body {
   overscroll-behavior: contain;
-  font: 18px/1.55 ui-serif, Georgia, serif;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: var(--body-font);
 }
 
 #app {
-  min-height: 100dvh;
+  position: relative;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
 }
 
-/* Phase 1 test harness only — typography is Phase 6. */
-
+/* Phase-3 debug stats bar pinned at top; remove for Phase 6. */
 .stats {
-  font: 13px/1.3 ui-monospace, monospace;
-  color: #888;
-  padding: 12px 24px;
-  border-bottom: 1px solid #eee;
+  flex: 0 0 auto;
+  font: 11px/1.4 ui-monospace, monospace;
+  color: var(--color-muted);
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--color-border);
+  white-space: pre;
+  margin: 0;
+  overflow-x: auto;
+  max-height: 6em;
 }
 
-.column {
-  max-width: 36rem;
+.scroller {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-gutter: stable;
+  /* Respect the iOS safe-area at the bottom (home indicator). */
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.scroller-body {
+  position: relative;
+  width: var(--column-width);
+  max-width: 100%;
   margin: 0 auto;
-  padding: 32px 24px 64px;
+  padding: 0 16px;
+}
+
+.scroller-body > * {
+  /* Each rendered item is positioned with left:0/right:0/transform:translateY(top)
+     by the Scroller. Contain isolates layout/paint so an item's render work can't
+     trigger reflow of siblings or the spacer. */
+  contain: layout style paint;
 }
 
 .book-title {
-  font-size: 32px;
-  font-weight: 500;
+  height: var(--book-title-height);
+  font: 500 32px/1.2 Georgia, serif;
   text-align: center;
-  margin: 48px 0 16px;
+  margin: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 12px;
 }
 
 .chapter-num {
-  font-size: 48px;
-  font-weight: 300;
+  height: var(--chapter-num-height);
+  font: 300 56px/1 Georgia, serif;
+  color: var(--color-muted);
   text-align: center;
-  margin: 24px 0;
-  color: #666;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .superscription {
-  font-style: italic;
+  font: var(--italic-font);
   text-align: center;
-  font-size: 0.9em;
-  color: #555;
-  margin: 0 0 16px;
+  color: var(--color-muted);
+  margin: 0;
+  padding-bottom: var(--paragraph-spacing);
 }
 
 .prose {
-  margin: 0 0 12px;
+  margin: 0;
+  padding-bottom: var(--paragraph-spacing);
   text-indent: 1.5em;
+  line-height: var(--line-height);
 }
 
 .poetry {
   margin: 0;
-  padding-left: 2em;
-  text-indent: -2em;
+  padding-bottom: var(--paragraph-spacing);
+  padding-left: calc(var(--poetry-indent) * 2);
+  text-indent: calc(-1 * var(--poetry-indent) * 2);
+  line-height: var(--line-height);
 }
 
-.poetry.q1 { margin-left: 1em; }
-.poetry.q2 { margin-left: 2em; }
-.poetry.q3 { margin-left: 3em; }
+.poetry.q1 { margin-left: calc(var(--poetry-indent) * 1); }
+.poetry.q2 { margin-left: calc(var(--poetry-indent) * 2); }
+.poetry.q3 { margin-left: calc(var(--poetry-indent) * 3); }
 
 .stanza-break {
-  height: 0.8em;
+  height: var(--stanza-break-height);
 }
 
 .verse-num {
   font-size: 0.65em;
   font-weight: 600;
-  color: #888;
+  color: var(--color-muted);
   margin-right: 0.2em;
   vertical-align: super;
   line-height: 0;
@@ -95,4 +156,21 @@ body {
 .small-caps {
   font-variant: small-caps;
   letter-spacing: 0.02em;
+}
+
+/* Narrow viewports: slightly tighter scale and spacing. */
+@media (max-width: 599px) {
+  :root {
+    --column-width: 100vw;
+    --body-font: 17px/1.55 Georgia, serif;
+    --italic-font: italic 15px/1.45 Georgia, serif;
+    --line-height: 26px;
+    --paragraph-spacing: 10px;
+    --poetry-indent: 14px;
+    --book-title-height: 80px;
+    --chapter-num-height: 72px;
+    --stanza-break-height: 12px;
+  }
+  .book-title { font-size: 28px; }
+  .chapter-num { font-size: 48px; }
 }
