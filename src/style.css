@@ -117,6 +117,10 @@ body {
   touch-action: pan-y;
   scrollbar-width: none;
   padding-bottom: env(safe-area-inset-bottom);
+  /* The scroller is the whole reading surface; an outline around it has no
+     useful direction-of-travel signal — the keyboard binds (j/k/PgUp/PgDn)
+     are what tell the user they're in the reading area. */
+  outline: none;
 }
 .scroller::-webkit-scrollbar {
   display: none;
