@@ -18,9 +18,11 @@ import {
 } from "./view/anchor.ts";
 
 const BIBLE_URL = "/bible-kjv.json";
-const COLUMN_PADDING = 48; // 24px each side (matches .scroller-body padding)
 const MAX_OUTER_WIDTH = 624;
 const MOBILE_BREAKPOINT = 640;
+// Must match --pad-left / --pad-right in style.css.
+const PAD_DESKTOP = 48; // 24 + 24
+const PAD_MOBILE = 44; // 22 + 22
 
 // ─── DOM scaffolding ─────────────────────────────────────────────
 const app = document.querySelector<HTMLElement>("#app");
@@ -187,8 +189,8 @@ async function applyLayout(): Promise<void> {
 function computeConfig(): { config: ColumnConfig; outerWidth: number } {
   const viewport = window.innerWidth;
   const outer = Math.min(viewport, MAX_OUTER_WIDTH);
-  const text = outer - COLUMN_PADDING;
   const mobile = viewport < MOBILE_BREAKPOINT;
+  const text = outer - (mobile ? PAD_MOBILE : PAD_DESKTOP);
   if (mobile) {
     return {
       outerWidth: outer,

@@ -33,6 +33,8 @@
   text-size-adjust: 100%;
 
   --column-width: 624px;
+  --pad-left: 24px;
+  --pad-right: 24px;
   --body-font: 19px/1.55 "EB Garamond", Georgia, serif;
   --italic-font: italic 17px/1.45 "EB Garamond", Georgia, serif;
   --line-height: 29px;
@@ -131,10 +133,14 @@ body {
   width: var(--column-width);
   max-width: 100%;
   margin: 0 auto;
-  padding: 0 24px;
 }
 
 .scroller-body > * {
+  /* Absolutely-positioned children of a positioned ancestor are placed
+     against the ancestor's padding box, so padding on .scroller-body has
+     no effect on their layout. Drive the column inset from here instead. */
+  left: var(--pad-left);
+  right: var(--pad-right);
   contain: layout style paint;
 }
 
@@ -242,6 +248,8 @@ em {
 @media (max-width: 639px) {
   :root {
     --column-width: 100vw;
+    --pad-left: 22px;
+    --pad-right: 22px;
     --body-font: 18px/1.55 "EB Garamond", Georgia, serif;
     --italic-font: italic 16px/1.45 "EB Garamond", Georgia, serif;
     --line-height: 28px;
@@ -251,9 +259,6 @@ em {
     --book-title-height: 108px;
     --chapter-num-height: 96px;
     --stanza-break-height: 14px;
-  }
-  .scroller-body {
-    padding: 0 18px;
   }
   .book-title {
     font-size: 34px;

@@ -89,10 +89,10 @@ export class Scroller {
       if (!item) continue;
       const el = renderItem(item);
       el.style.position = "absolute";
-      el.style.left = "0";
-      el.style.right = "0";
       el.style.top = "0";
       el.style.transform = `translateY(${this.tops[i]!}px)`;
+      // left/right come from --pad-left / --pad-right in the stylesheet, so
+      // the column inset stays responsive without per-item inline styles.
       this.body.appendChild(el);
       this.rendered.set(i, el);
     }
