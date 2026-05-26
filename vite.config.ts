@@ -5,6 +5,7 @@ import { defineConfig } from "vite";
 const buildId = Date.now().toString(36);
 
 export default defineConfig({
+  plugins: [],
   define: {
     __SW_CACHE__: JSON.stringify(buildId),
   },
