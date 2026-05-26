@@ -14,6 +14,33 @@ let prepared: (PreparedText | null)[] = [];
 let preparedBodyFont = "";
 let preparedItalicFont = "";
 let lastBibleUrl = "";
+let fontsLoaded: Promise<void> | null = null;
+
+/**
+ * Register EB Garamond in the worker's own FontFaceSet so pretext's
+ * OffscreenCanvas measurements use the same metrics the document renders
+ * with. Without this, canvas falls back to a system serif and the
+ * computed line counts drift from what the browser actually paints.
+ */
+function loadFonts(): Promise<void> {
+  if (fontsLoaded) return fontsLoaded;
+  fontsLoaded = (async () => {
+    try {
+      const regular = new FontFace("EB Garamond", 'url("/fonts/eb-garamond-regular.woff2")');
+      const italic = new FontFace(
+        "EB Garamond",
+        'url("/fonts/eb-garamond-italic.woff2")',
+        { style: "italic" },
+      );
+      const [r, i] = await Promise.all([regular.load(), italic.load()]);
+      (self as unknown as { fonts: FontFaceSet }).fonts.add(r);
+      (self as unknown as { fonts: FontFaceSet }).fonts.add(i);
+    } catch {
+      /* if the worker can't load fonts we still measure (with fallback) */
+    }
+  })();
+  return fontsLoaded;
+}
 
 /** Fingerprints the items array — changes whenever the bible content changes. */
 function contentFingerprint(items: Item[]): string {
@@ -32,7 +59,8 @@ self.addEventListener("message", async (e: MessageEvent<WorkerRequest>) => {
     if (msg.type === "init") {
       const t0 = performance.now();
       lastBibleUrl = msg.bibleUrl;
-      const bible = await loadBible(msg.bibleUrl);
+      // Bible fetch and font load run in parallel.
+      const [bible] = await Promise.all([loadBible(msg.bibleUrl), loadFonts()]);
       items = flatten(bible);
       prepared = Array.from({ length: items.length }, () => null);
       const elapsed = performance.now() - t0;

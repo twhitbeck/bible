@@ -1,35 +1,64 @@
+/* ── Type — self-hosted EB Garamond ────────────────────────────────── */
+
+@font-face {
+  font-family: "EB Garamond";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/eb-garamond-regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "EB Garamond";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/eb-garamond-italic.woff2") format("woff2");
+}
+
+/* ── Tokens — JS keeps these in sync with what the worker measured ─── */
+
 :root {
   color-scheme: light dark;
-  font-synthesis: none;
+  /* Block fake italic/bold (we ship real italic), but allow synthesized
+     small caps — the Google Fonts Latin subset of EB Garamond doesn't
+     carry the `smcp` lookup, so the browser fakes them from regular
+     glyphs. Real small caps would need an unsubset font; deferred. */
+  font-synthesis-weight: none;
+  font-synthesis-style: none;
+  font-synthesis-small-caps: auto;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 
-  /* Typography tokens — JS sets these to match what the worker measured. */
-  --column-width: 576px;
-  --body-font: 18px/1.55 Georgia, serif;
-  --italic-font: italic 16px/1.45 Georgia, serif;
-  --line-height: 28px;
-  --paragraph-spacing: 12px;
-  --poetry-indent: 20px;
-  --book-title-height: 96px;
-  --chapter-num-height: 88px;
-  --stanza-break-height: 14px;
+  --column-width: 624px;
+  --body-font: 19px/1.55 "EB Garamond", Georgia, serif;
+  --italic-font: italic 17px/1.45 "EB Garamond", Georgia, serif;
+  --line-height: 29px;
+  --paragraph-spacing: 14px;
+  --poetry-indent: 22px;
+  --book-title-height: 144px;
+  --chapter-num-height: 124px;
+  --stanza-break-height: 16px;
 
-  --color-text: #111;
-  --color-muted: #888;
-  --color-bg: #fff;
-  --color-border: #eee;
+  /* Warm cream paper for sustained reading; avoids pure white. */
+  --color-ink: #1c1812;
+  --color-muted: #8e7e6b;
+  --color-bg: #faf6ef;
+  --color-rule: #e3dccb;
+  --color-accent: #6b3f1d;
+  --color-selection: #ead4a5;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-text: #e8e6e1;
-    --color-muted: #6b6b6b;
-    --color-bg: #0f0f10;
-    --color-border: #1f1f22;
+    --color-ink: #e8dec9;
+    --color-muted: #847866;
+    --color-bg: #16130f;
+    --color-rule: #2a2520;
+    --color-accent: #d6a572;
+    --color-selection: #4a3a22;
   }
 }
 
@@ -46,11 +75,17 @@ body {
   height: 100%;
 }
 
+::selection {
+  background: var(--color-selection);
+  color: var(--color-ink);
+}
+
 body {
   overscroll-behavior: contain;
   background: var(--color-bg);
-  color: var(--color-text);
+  color: var(--color-ink);
   font: var(--body-font);
+  font-feature-settings: "kern" 1, "liga" 1;
 }
 
 #app {
@@ -60,24 +95,8 @@ body {
   flex-direction: column;
 }
 
-/* Phase-3 debug stats bar pinned at top; remove for Phase 6. */
-.stats {
-  flex: 0 0 auto;
-  font:
-    11px/1.4 ui-monospace,
-    monospace;
-  color: var(--color-muted);
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--color-border);
-  white-space: pre;
-  margin: 0;
-  overflow-x: auto;
-  max-height: 6em;
-}
+/* ── Scroll plumbing ───────────────────────────────────────────────── */
 
-/* The scroll-region wraps both the scroller and the timeline so the
-   timeline can position itself absolutely against the scroller's visible
-   bounds without being subject to its scroll transform. */
 .scroll-region {
   position: relative;
   flex: 1 1 auto;
@@ -91,9 +110,7 @@ body {
   overflow-x: hidden;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  /* The Timeline replaces the native scrollbar. */
   scrollbar-width: none;
-  /* Respect the iOS safe-area at the bottom (home indicator). */
   padding-bottom: env(safe-area-inset-bottom);
 }
 .scroller::-webkit-scrollbar {
@@ -105,40 +122,44 @@ body {
   width: var(--column-width);
   max-width: 100%;
   margin: 0 auto;
-  padding: 0 16px;
+  padding: 0 24px;
 }
 
 .scroller-body > * {
-  /* Each rendered item is positioned with left:0/right:0/transform:translateY(top)
-     by the Scroller. Contain isolates layout/paint so an item's render work can't
-     trigger reflow of siblings or the spacer. */
   contain: layout style paint;
 }
 
+/* ── Display elements (book title, chapter number) ─────────────────── */
+
 .book-title {
   height: var(--book-title-height);
-  font:
-    500 32px/1.2 Georgia,
-    serif;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 44px;
+  font-weight: 500;
+  font-feature-settings: "smcp" 1, "kern" 1;
+  letter-spacing: 0.08em;
   text-align: center;
   margin: 0;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: 12px;
+  padding-bottom: 28px;
+  color: var(--color-ink);
 }
 
 .chapter-num {
   height: var(--chapter-num-height);
-  font:
-    300 56px/1 Georgia,
-    serif;
-  color: var(--color-muted);
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 78px;
+  font-weight: 400;
+  font-feature-settings: "onum" 1;
+  color: var(--color-accent);
   text-align: center;
   margin: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  letter-spacing: -0.02em;
 }
 
 .superscription {
@@ -146,14 +167,17 @@ body {
   text-align: center;
   color: var(--color-muted);
   margin: 0;
-  padding-bottom: var(--paragraph-spacing);
+  padding-bottom: calc(var(--paragraph-spacing) + 4px);
 }
+
+/* ── Body text (prose, poetry) ─────────────────────────────────────── */
 
 .prose {
   margin: 0;
   padding-bottom: var(--paragraph-spacing);
   text-indent: 1.5em;
   line-height: var(--line-height);
+  hanging-punctuation: first last;
 }
 
 .poetry {
@@ -163,7 +187,6 @@ body {
   text-indent: calc(-1 * var(--poetry-indent) * 2);
   line-height: var(--line-height);
 }
-
 .poetry.q1 {
   margin-left: calc(var(--poetry-indent) * 1);
 }
@@ -178,19 +201,57 @@ body {
   height: var(--stanza-break-height);
 }
 
+/* ── Inline runs ───────────────────────────────────────────────────── */
+
 .verse-num {
-  font-size: 0.65em;
-  font-weight: 600;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 0.62em;
+  font-weight: 500;
+  font-feature-settings: "lnum" 1;
   color: var(--color-muted);
-  margin-right: 0.2em;
+  margin-right: 0.35em;
   vertical-align: super;
   line-height: 0;
   user-select: none;
+  -webkit-user-select: none;
+}
+
+em {
+  font-style: italic;
 }
 
 .small-caps {
-  font-variant: small-caps;
-  letter-spacing: 0.02em;
+  /* font-synthesis-small-caps: auto on :root lets the browser fake
+     small caps from regular glyphs when the font lacks `smcp` (as our
+     subset does). Real smcp is rendered when available. */
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.04em;
+}
+
+/* ── Mobile breakpoint ─────────────────────────────────────────────── */
+
+@media (max-width: 639px) {
+  :root {
+    --column-width: 100vw;
+    --body-font: 18px/1.55 "EB Garamond", Georgia, serif;
+    --italic-font: italic 16px/1.45 "EB Garamond", Georgia, serif;
+    --line-height: 28px;
+    --paragraph-spacing: 12px;
+    --poetry-indent: 16px;
+    --book-title-height: 108px;
+    --chapter-num-height: 96px;
+    --stanza-break-height: 14px;
+  }
+  .scroller-body {
+    padding: 0 18px;
+  }
+  .book-title {
+    font-size: 34px;
+    padding-bottom: 20px;
+  }
+  .chapter-num {
+    font-size: 58px;
+  }
 }
 
 /* ── Timeline scrollbar ─────────────────────────────────────────────── */
@@ -198,12 +259,8 @@ body {
 .timeline {
   position: absolute;
   inset: 0 0 0 auto;
-  /* 44px hit zone; visible thumb sits at the right edge inside this. */
   width: 44px;
-  /* Don't intercept scroll touches at rest on mobile. The state machine
-     widens this to the full track on scrolling/dragging. */
   pointer-events: none;
-  /* Respect iOS safe areas (home indicator + dynamic island). */
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
 }
 
@@ -217,15 +274,11 @@ body {
 .timeline[data-state="dragging"] .timeline-track {
   cursor: grabbing;
 }
-/* On coarse-pointer devices, only intercept touches when the timeline is
-   actively visible — otherwise the user can scroll-touch the right edge
-   normally. */
 .timeline[data-state="scrolling"] .timeline-track,
 .timeline[data-state="dragging"] .timeline-track {
   pointer-events: auto;
 }
 @media (pointer: fine) {
-  /* Mouse users get persistent hover/click affordance. */
   .timeline-track {
     pointer-events: auto;
   }
@@ -234,7 +287,6 @@ body {
   }
 }
 
-/* Visible track line — only appears in non-rest states (or on desktop hover). */
 .timeline-track::before {
   content: "";
   position: absolute;
@@ -250,7 +302,7 @@ body {
 }
 .timeline[data-state="scrolling"] .timeline-track::before,
 .timeline[data-state="dragging"] .timeline-track::before {
-  opacity: 0.35;
+  opacity: 0.4;
 }
 @media (pointer: fine) {
   .timeline[data-state="rest"]:hover .timeline-track::before {
@@ -264,10 +316,6 @@ body {
   right: 0;
   width: 28px;
   height: 16px;
-  /* Translate by --thumb-y, then center on that position by translating
-     back by half the element's own height. Stacking two translateY()s
-     keeps the percentage resolution per-transform-function and avoids
-     calc() ambiguity around length/percentage mixing. */
   transform: translateY(var(--thumb-y, 0px)) translateY(-50%);
   pointer-events: none;
   opacity: 0;
@@ -280,7 +328,7 @@ body {
   top: 7px;
   width: 22px;
   height: 2px;
-  background: var(--color-text);
+  background: var(--color-ink);
   border-radius: 2px;
   transition: width 0.15s ease;
 }
@@ -301,20 +349,19 @@ body {
   position: absolute;
   top: 0;
   right: 36px;
-  padding: 6px 12px;
+  padding: 7px 13px;
   background: var(--color-bg);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-rule);
   border-radius: 8px;
-  font:
-    13px/1.2 ui-sans-serif,
-    system-ui,
-    sans-serif;
-  color: var(--color-text);
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 14px;
+  line-height: 1.2;
+  font-feature-settings: "smcp" 1, "lnum" 1;
+  letter-spacing: 0.04em;
+  color: var(--color-ink);
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  /* Translate by --thumb-y, then center on that position via -50% of
-     own height. See .timeline-thumb for the rationale on stacking. */
   transform: translateY(var(--thumb-y, 0px)) translateY(-50%);
   transition:
     opacity 0.3s ease,
@@ -327,11 +374,10 @@ body {
   opacity: 1;
 }
 .timeline[data-state="dragging"] .timeline-chip {
-  font-size: 17px;
-  padding: 8px 14px;
+  font-size: 18px;
+  padding: 9px 15px;
 }
 
-/* Right-pointing arrow on the chip — two triangles for a 1px border match. */
 .timeline-chip::before,
 .timeline-chip::after {
   content: "";
@@ -345,7 +391,7 @@ body {
   right: -7px;
   margin-top: -7px;
   border-width: 7px 0 7px 7px;
-  border-left-color: var(--color-border);
+  border-left-color: var(--color-rule);
 }
 .timeline-chip::after {
   right: -6px;
@@ -373,40 +419,18 @@ body {
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom) + 16px);
   transform: translateX(-50%);
-  padding: 10px 16px;
-  background: var(--color-text);
+  padding: 10px 18px;
+  background: var(--color-ink);
   color: var(--color-bg);
   border: 0;
   border-radius: 999px;
-  font:
-    13px/1 ui-sans-serif,
-    system-ui,
-    sans-serif;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 14px;
+  letter-spacing: 0.02em;
   cursor: pointer;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
   z-index: 100;
 }
 .sw-update-banner:hover {
   opacity: 0.9;
-}
-
-/* Narrow viewports: slightly tighter scale and spacing. */
-@media (max-width: 599px) {
-  :root {
-    --column-width: 100vw;
-    --body-font: 17px/1.55 Georgia, serif;
-    --italic-font: italic 15px/1.45 Georgia, serif;
-    --line-height: 26px;
-    --paragraph-spacing: 10px;
-    --poetry-indent: 14px;
-    --book-title-height: 80px;
-    --chapter-num-height: 72px;
-    --stanza-break-height: 12px;
-  }
-  .book-title {
-    font-size: 28px;
-  }
-  .chapter-num {
-    font-size: 48px;
-  }
 }

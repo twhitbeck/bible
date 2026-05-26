@@ -18,17 +18,13 @@ import {
 } from "./view/anchor.ts";
 
 const BIBLE_URL = "/bible-kjv.json";
-const COLUMN_PADDING = 32; // 16px each side
-const MAX_OUTER_WIDTH = 576;
+const COLUMN_PADDING = 48; // 24px each side (matches .scroller-body padding)
+const MAX_OUTER_WIDTH = 624;
+const MOBILE_BREAKPOINT = 640;
 
 // ─── DOM scaffolding ─────────────────────────────────────────────
 const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) throw new Error("#app not found");
-
-const stats = document.createElement("pre");
-stats.className = "stats";
-stats.textContent = "loading…";
-app.appendChild(stats);
 
 const scrollRegion = document.createElement("div");
 scrollRegion.className = "scroll-region";
@@ -45,26 +41,35 @@ const scroller = new Scroller(scrollerEl, scrollerBody);
 const timeline = new Timeline(scrollRegion, scrollerEl);
 
 // ─── Boot ────────────────────────────────────────────────────────
-const log: string[] = [];
 const measure = new Measure();
-const bible = await loadBible(BIBLE_URL);
-const items = flatten(bible);
 
-const initStart = performance.now();
-const init = await measure.init(BIBLE_URL);
-log.push(
-  `init    items=${init.itemCount}  worker-prep=${init.prepareMs.toFixed(0)}ms  roundtrip=${(performance.now() - initStart).toFixed(0)}ms`,
-);
+// Both main thread and worker need EB Garamond ready before measurement
+// runs; otherwise pretext measures a fallback font and rendered lines
+// won't match computed heights. Cap the wait so a flaky font fetch can't
+// stall first paint forever — we'll re-layout once fonts arrive late.
+const fontsReady = Promise.race([
+  Promise.all([
+    document.fonts.load("19px 'EB Garamond'"),
+    document.fonts.load("italic 17px 'EB Garamond'"),
+  ]),
+  new Promise((resolve) => setTimeout(resolve, 1500)),
+]);
+
+const [bible, init] = await Promise.all([
+  loadBible(BIBLE_URL),
+  measure.init(BIBLE_URL),
+  fontsReady,
+]);
+const items = flatten(bible);
+console.log(`[boot] ${init.itemCount} items, worker init ${init.prepareMs.toFixed(0)}ms`);
 
 await applyLayout();
 
-// Initial scroll position: hash → localStorage → Gen 1:1
 const initialRef = parseHash(window.location.hash) ??
   loadStoredRef() ?? { bookId: "GEN", chapter: 1, verse: 1 };
 const initialIdx = findItemIndex(items, bible, initialRef);
 scroller.scrollToIndex(initialIdx);
-log.push(`opened  ${formatHash(initialRef)}  → item ${initialIdx}`);
-flushStats();
+console.log(`[boot] opened at ${formatHash(initialRef)} → item ${initialIdx}`);
 
 // ─── Resize handling with scroll re-anchor ───────────────────────
 let resizeTimer = 0;
@@ -81,9 +86,6 @@ async function handleResize(): Promise<void> {
 }
 
 // ─── Hash + localStorage sync (driven by scrollend) ──────────────
-// Native scrollend (Baseline since 2025-12) waits for momentum/touch to truly
-// settle. We polyfill it via a debounced scroll timer for older Safari so the
-// downstream listener doesn't care which path fired.
 if (!("onscrollend" in window)) {
   let timer = 0;
   scrollerEl.addEventListener(
@@ -116,47 +118,72 @@ window.addEventListener("popstate", () => {
   scroller.scrollToIndex(findItemIndex(items, bible, ref));
 });
 
+// ─── Keyboard navigation (desktop) ───────────────────────────────
+window.addEventListener("keydown", (e) => {
+  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+  // Skip when user is typing somewhere (no inputs in v1, but defensive).
+  const target = e.target as HTMLElement | null;
+  if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+
+  switch (e.key) {
+    case "j": {
+      // Next paragraph
+      scroller.scrollToIndex(scroller.topVisibleIndex() + 1);
+      e.preventDefault();
+      break;
+    }
+    case "k": {
+      scroller.scrollToIndex(Math.max(0, scroller.topVisibleIndex() - 1));
+      e.preventDefault();
+      break;
+    }
+    case "Home": {
+      scrollerEl.scrollTop = 0;
+      e.preventDefault();
+      break;
+    }
+    case "End": {
+      scrollerEl.scrollTop = scrollerEl.scrollHeight;
+      e.preventDefault();
+      break;
+    }
+  }
+});
+
 // ─── Helpers ─────────────────────────────────────────────────────
 async function applyLayout(): Promise<void> {
   const cfg = computeConfig();
   applyCssVars(cfg);
   const t0 = performance.now();
   const result = await measure.layout(cfg.config);
-  const elapsed = performance.now() - t0;
   scroller.setLayout(items, result.tops, result.heights, result.totalHeight);
   timeline.setLayout(items, result.tops, result.totalHeight, bible.books);
-  log.push(
-    `layout  outer=${cfg.outerWidth}  text=${cfg.config.columnWidth}px  totalH=${(result.totalHeight / 1000).toFixed(1)}kpx  ${result.layoutMs.toFixed(1)}ms (rt ${elapsed.toFixed(1)}ms)`,
+  console.log(
+    `[layout] outer=${cfg.outerWidth} text=${cfg.config.columnWidth}px ` +
+      `totalH=${(result.totalHeight / 1000).toFixed(1)}kpx ` +
+      `worker=${result.layoutMs.toFixed(1)}ms rt=${(performance.now() - t0).toFixed(1)}ms`,
   );
-  flushStats();
-  console.group(
-    `%c[measure] layout @ ${cfg.outerWidth}px outer / ${cfg.config.columnWidth}px text`,
-    "color:#4a9",
-  );
-  console.log("totalHeight:", `${result.totalHeight.toFixed(0)}px`);
-  console.log("layout time:", `${result.layoutMs.toFixed(2)}ms`);
-  console.log("rendered nodes:", scroller.renderedCount());
-  console.groupEnd();
 }
 
 function computeConfig(): { config: ColumnConfig; outerWidth: number } {
   const viewport = window.innerWidth;
   const outer = Math.min(viewport, MAX_OUTER_WIDTH);
   const text = outer - COLUMN_PADDING;
-  if (viewport < 600) {
+  const mobile = viewport < MOBILE_BREAKPOINT;
+  if (mobile) {
     return {
       outerWidth: outer,
       config: {
         columnWidth: text,
-        bodyFont: "17px Georgia, serif",
-        italicFont: "italic 15px Georgia, serif",
-        lineHeight: 26,
-        italicLineHeight: 22,
-        paragraphSpacing: 10,
-        poetryIndentPx: 14,
-        bookTitleHeight: 80,
-        chapterNumHeight: 72,
-        stanzaBreakHeight: 12,
+        bodyFont: "18px 'EB Garamond', Georgia, serif",
+        italicFont: "italic 16px 'EB Garamond', Georgia, serif",
+        lineHeight: 28,
+        italicLineHeight: 23,
+        paragraphSpacing: 12,
+        poetryIndentPx: 16,
+        bookTitleHeight: 108,
+        chapterNumHeight: 96,
+        stanzaBreakHeight: 14,
       },
     };
   }
@@ -164,15 +191,15 @@ function computeConfig(): { config: ColumnConfig; outerWidth: number } {
     outerWidth: outer,
     config: {
       columnWidth: text,
-      bodyFont: "18px Georgia, serif",
-      italicFont: "italic 16px Georgia, serif",
-      lineHeight: 28,
+      bodyFont: "19px 'EB Garamond', Georgia, serif",
+      italicFont: "italic 17px 'EB Garamond', Georgia, serif",
+      lineHeight: 29,
       italicLineHeight: 24,
-      paragraphSpacing: 12,
-      poetryIndentPx: 20,
-      bookTitleHeight: 96,
-      chapterNumHeight: 88,
-      stanzaBreakHeight: 14,
+      paragraphSpacing: 14,
+      poetryIndentPx: 22,
+      bookTitleHeight: 144,
+      chapterNumHeight: 124,
+      stanzaBreakHeight: 16,
     },
   };
 }
@@ -180,9 +207,6 @@ function computeConfig(): { config: ColumnConfig; outerWidth: number } {
 function applyCssVars({ config, outerWidth }: { config: ColumnConfig; outerWidth: number }): void {
   const root = document.documentElement.style;
   root.setProperty("--column-width", `${outerWidth}px`);
-  // Body and italic fonts use CSS shorthand directly; line-height bakes in.
-  // We pass pretext a plain "px font-family" so it skips line-height (pretext takes lineHeight separately).
-  // For CSS we want "size/lh family"; rebuild from config.
   root.setProperty("--body-font", expandFontWithLineHeight(config.bodyFont, config.lineHeight));
   root.setProperty(
     "--italic-font",
@@ -196,9 +220,8 @@ function applyCssVars({ config, outerWidth }: { config: ColumnConfig; outerWidth
   root.setProperty("--stanza-break-height", `${config.stanzaBreakHeight}px`);
 }
 
-/** Take "18px Georgia, serif" + lineHeight=28 → "18px/28px Georgia, serif". */
+/** Take "19px 'EB Garamond', serif" + lineHeight=29 → "19px/29px 'EB Garamond', serif". */
 function expandFontWithLineHeight(font: string, lineHeight: number): string {
-  // Match "<size>px <rest>" or "italic <size>px <rest>".
   const m = /^(italic\s+)?(\d+(?:\.\d+)?)px\s+(.*)$/.exec(font);
   if (!m) return font;
   const italic = m[1] ?? "";
@@ -207,12 +230,7 @@ function expandFontWithLineHeight(font: string, lineHeight: number): string {
   return `${italic}${size}px/${lineHeight}px ${rest}`;
 }
 
-function flushStats(): void {
-  stats.textContent = log.slice(-6).join("\n");
-}
-
 // Expose for devtools convenience.
 (window as unknown as { __bible: unknown }).__bible = { bible, items, scroller, timeline, measure };
 
-// PWA: register the service worker after the page is interactive.
 registerServiceWorker();
