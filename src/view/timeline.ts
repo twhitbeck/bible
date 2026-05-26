@@ -145,7 +145,7 @@ export class Timeline {
     // When the chip is purely scroll-driven (mobile, or desktop scrolling
     // without hover), park it at the current position line.
     if (this.state === "scrolling") {
-      this.root.style.setProperty("--chip-y", `${thumbY}px`);
+      this.setChipY(thumbY);
       this.chip.textContent = this.refTextForY(thumbY);
     }
     // ARIA slider value: current chapter index, with the book/chapter as
@@ -158,6 +158,17 @@ export class Timeline {
       this.track.setAttribute("aria-valuenow", String(idx));
       this.track.setAttribute("aria-valuetext", `${anchor.book} ${anchor.chapter}`);
     }
+  }
+
+  /** Clamp the chip to the same scrub-mappable range as the indicator
+   *  (INSET .. trackH-INSET) so the chip can't visually overshoot Gen 1
+   *  at the top or Rev 22 at the bottom. At those extremes the chip body
+   *  spills slightly past the timeline; `overflow: clip` on the parent
+   *  .scroll-region absorbs that without producing a body scrollbar. */
+  private setChipY(y: number): void {
+    const trackH = this.track.clientHeight;
+    const clamped = Math.max(INSET, Math.min(trackH - INSET, y));
+    this.root.style.setProperty("--chip-y", `${clamped}px`);
   }
 
   /** Map a track-local y back to "Book Chapter" for the chip. */
@@ -181,7 +192,7 @@ export class Timeline {
     if (e.pointerType === "mouse") {
       const rect = this.track.getBoundingClientRect();
       const y = e.clientY - rect.top;
-      this.root.style.setProperty("--chip-y", `${y}px`);
+      this.setChipY(y);
       this.chip.textContent = this.refTextForY(y);
       this.setState("hovering");
     }
@@ -229,8 +240,9 @@ export class Timeline {
     const frac = Math.min(1, Math.max(0, (localY - INSET) / usableH));
     const scrollMax = Math.max(0, this.totalHeight - this.viewportH);
     this.scroller.scrollTop = frac * scrollMax;
-    // Pin the chip to the finger/cursor during drag.
-    this.root.style.setProperty("--chip-y", `${localY}px`);
+    // Pin the chip to the finger/cursor during drag (clamped to stay inside
+    // the track so it can't overflow at extremes).
+    this.setChipY(localY);
     this.chip.textContent = this.refTextForY(localY);
   }
 
@@ -275,13 +287,22 @@ export class Timeline {
     this.scroller.scrollTop = this.anchors[target]!.y;
   };
 
+  /** Ticks and labels share the indicator's coordinate space —
+   *  INSET .. trackH - INSET — so the GEN tick lines up with the
+   *  indicator at scroll=0 and REV lines up at scroll=max. */
+  private trackYForDocY(docY: number): number {
+    const trackH = this.track.clientHeight;
+    const usableH = Math.max(0, trackH - INSET * 2);
+    return INSET + (docY / this.totalHeight) * usableH;
+  }
+
   private renderTicks(): void {
     this.ticksLayer.replaceChildren();
-    if (this.totalHeight <= 0) return;
+    if (this.totalHeight <= 0 || this.track.clientHeight <= 0) return;
     for (const mark of this.bookMarks) {
       const el = document.createElement("div");
       el.className = "timeline-tick";
-      el.style.setProperty("--y", `${(mark.y / this.totalHeight) * 100}%`);
+      el.style.setProperty("--y", `${this.trackYForDocY(mark.y)}px`);
       this.ticksLayer.appendChild(el);
     }
   }
@@ -295,11 +316,11 @@ export class Timeline {
     if (trackH <= 0) return;
     let lastY = -Infinity;
     for (const mark of this.bookMarks) {
-      const yPx = (mark.y / this.totalHeight) * trackH;
+      const yPx = this.trackYForDocY(mark.y);
       if (yPx - lastY < LABEL_MIN_SPACING_PX) continue;
       const el = document.createElement("div");
       el.className = "timeline-label";
-      el.style.setProperty("--y", `${(mark.y / this.totalHeight) * 100}%`);
+      el.style.setProperty("--y", `${yPx}px`);
       el.textContent = mark.bookId;
       this.labelsLayer.appendChild(el);
       lastY = yPx;

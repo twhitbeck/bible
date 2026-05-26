@@ -103,6 +103,10 @@ body {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
+  /* Defensive: keep anything painted at the timeline edges (e.g. the chip
+     during a far-edge scrub) from producing a body-level scrollbar. The
+     JS-side clamp on --chip-y is the primary fix; this is the safety net. */
+  overflow: clip;
 }
 
 .scroller {
@@ -405,10 +409,7 @@ em {
   pointer-events: none;
   opacity: 0;
   transform: translateY(var(--chip-y, 0px)) translateY(-50%);
-  transition:
-    opacity 0.2s ease,
-    font-size 0.15s ease,
-    padding 0.15s ease;
+  transition: opacity 0.2s ease;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
 }
 .timeline[data-state="hovering"] .timeline-chip,
@@ -416,11 +417,8 @@ em {
 .timeline[data-state="dragging"] .timeline-chip {
   opacity: 1;
 }
-.timeline[data-state="dragging"] .timeline-chip {
-  font-size: 18px;
-  padding: 9px 15px;
-}
 
+/* Right-pointing arrow on the chip — two triangles for a 1px border match. */
 .timeline-chip::before,
 .timeline-chip::after {
   content: "";
