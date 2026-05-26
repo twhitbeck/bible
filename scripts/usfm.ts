@@ -166,11 +166,15 @@ function cleanBlock(b: Block): Block | null {
   return { ...b, segments } as Block;
 }
 
+// `(א) `-style acrostic markers Scrivener added to the CPB Psalms.
+// We drop them — they're editorial reading aids, not part of the text.
+const ACROSTIC_HEBREW = /\(\s*[א-ת]\s*\)\s?/g;
+
 function compactSegments(segs: Segment[]): Segment[] {
   const out: Segment[] = [];
   for (const s of segs) {
     if (s.kind === "text") {
-      const text = s.text.replace(/\s+/g, " ");
+      const text = s.text.replace(ACROSTIC_HEBREW, "").replace(/\s+/g, " ");
       if (!text) continue;
       const prev = out[out.length - 1];
       if (prev?.kind === "text" && prev.style === s.style) {

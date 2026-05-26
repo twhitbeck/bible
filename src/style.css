@@ -37,6 +37,7 @@
   --italic-font: italic 17px/1.45 "EB Garamond", Georgia, serif;
   --line-height: 29px;
   --paragraph-spacing: 14px;
+  --poetry-spacing: 4px;
   --poetry-indent: 22px;
   --book-title-height: 144px;
   --chapter-num-height: 124px;
@@ -182,7 +183,7 @@ body {
 
 .poetry {
   margin: 0;
-  padding-bottom: var(--paragraph-spacing);
+  padding-bottom: var(--poetry-spacing);
   padding-left: calc(var(--poetry-indent) * 2);
   text-indent: calc(-1 * var(--poetry-indent) * 2);
   line-height: var(--line-height);
@@ -237,6 +238,7 @@ em {
     --italic-font: italic 16px/1.45 "EB Garamond", Georgia, serif;
     --line-height: 28px;
     --paragraph-spacing: 12px;
+    --poetry-spacing: 3px;
     --poetry-indent: 16px;
     --book-title-height: 108px;
     --chapter-num-height: 96px;
@@ -269,80 +271,111 @@ em {
   inset: 16px 0 16px auto;
   width: 44px;
   touch-action: none;
-  cursor: grab;
-}
-.timeline[data-state="dragging"] .timeline-track {
-  cursor: grabbing;
+  cursor: row-resize;
 }
 .timeline[data-state="scrolling"] .timeline-track,
 .timeline[data-state="dragging"] .timeline-track {
   pointer-events: auto;
 }
 @media (pointer: fine) {
-  .timeline-track {
-    pointer-events: auto;
-  }
+  .timeline-track,
   .timeline {
     pointer-events: auto;
   }
 }
 
-.timeline-track::before {
-  content: "";
+/* ── Per-book ticks (one per book, all 66) ─────────────────────────── */
+.timeline-ticks {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  right: 6px;
-  width: 2px;
-  background: var(--color-muted);
-  border-radius: 2px;
-  opacity: 0;
-  transition: opacity 0.3s ease;
+  inset: 0;
   pointer-events: none;
+  opacity: 0.45;
+  transition: opacity 0.25s ease;
 }
-.timeline[data-state="scrolling"] .timeline-track::before,
-.timeline[data-state="dragging"] .timeline-track::before {
-  opacity: 0.4;
+.timeline-tick {
+  position: absolute;
+  right: 6px;
+  /* `top` percentages resolve against the parent's height (the track),
+     so a percentage placed here actually positions along the track.
+     translateY(-50%) centers the tick on that line. */
+  top: var(--y, 0);
+  width: 7px;
+  height: 1px;
+  background: var(--color-muted);
+  border-radius: 0.5px;
+  transform: translateY(-50%);
 }
-@media (pointer: fine) {
-  .timeline[data-state="rest"]:hover .timeline-track::before {
-    opacity: 0.25;
+.timeline[data-state="hovering"] .timeline-ticks,
+.timeline[data-state="scrolling"] .timeline-ticks,
+.timeline[data-state="dragging"] .timeline-ticks {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .timeline-ticks {
+    opacity: 0;
   }
 }
 
-.timeline-thumb {
+/* ── Book-ID labels (greedy-filtered subset) ───────────────────────── */
+.timeline-labels {
   position: absolute;
-  top: 0;
-  right: 0;
-  width: 28px;
-  height: 16px;
-  transform: translateY(var(--thumb-y, 0px)) translateY(-50%);
+  inset: 0;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.3s ease;
+  opacity: 0.55;
+  transition: opacity 0.25s ease;
 }
-.timeline-thumb::after {
-  content: "";
+.timeline-label {
   position: absolute;
-  right: 4px;
-  top: 7px;
-  width: 22px;
-  height: 2px;
-  background: var(--color-ink);
-  border-radius: 2px;
-  transition: width 0.15s ease;
+  right: 18px;
+  top: var(--y, 0);
+  transform: translateY(-50%);
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 11px;
+  font-feature-settings: "smcp" 1;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.12em;
+  color: var(--color-muted);
+  white-space: nowrap;
+  padding: 0 2px;
 }
-.timeline[data-state="scrolling"] .timeline-thumb,
-.timeline[data-state="dragging"] .timeline-thumb {
+.timeline[data-state="hovering"] .timeline-labels,
+.timeline[data-state="dragging"] .timeline-labels {
   opacity: 1;
 }
-@media (pointer: fine) {
-  .timeline[data-state="rest"]:hover .timeline-thumb {
-    opacity: 0.7;
+@media (pointer: coarse) {
+  .timeline-labels {
+    display: none;
   }
 }
-.timeline[data-state="dragging"] .timeline-thumb::after {
+
+/* ── Current-position line (always at the scroll position) ─────────── */
+.timeline-position {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 18px;
+  height: 1.5px;
+  background: var(--color-ink);
+  border-radius: 1px;
+  transform: translateY(var(--thumb-y, 0px)) translateY(-50%);
+  opacity: 0.85;
+  transition:
+    opacity 0.2s ease,
+    width 0.15s ease;
+  pointer-events: none;
+}
+.timeline[data-state="hovering"] .timeline-position,
+.timeline[data-state="dragging"] .timeline-position {
   width: 28px;
+}
+@media (pointer: coarse) {
+  .timeline-position {
+    opacity: 0;
+  }
+  .timeline[data-state="scrolling"] .timeline-position,
+  .timeline[data-state="dragging"] .timeline-position {
+    opacity: 0.85;
+  }
 }
 
 .timeline-chip {
@@ -360,15 +393,17 @@ em {
   letter-spacing: 0.04em;
   color: var(--color-ink);
   white-space: nowrap;
+  /* Chip is purely visual — the track is the only grab target. */
   pointer-events: none;
   opacity: 0;
-  transform: translateY(var(--thumb-y, 0px)) translateY(-50%);
+  transform: translateY(var(--chip-y, 0px)) translateY(-50%);
   transition:
-    opacity 0.3s ease,
+    opacity 0.2s ease,
     font-size 0.15s ease,
     padding 0.15s ease;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
 }
+.timeline[data-state="hovering"] .timeline-chip,
 .timeline[data-state="scrolling"] .timeline-chip,
 .timeline[data-state="dragging"] .timeline-chip {
   opacity: 1;
@@ -402,9 +437,9 @@ em {
 
 @media (prefers-reduced-motion: reduce) {
   .timeline,
-  .timeline-track::before,
-  .timeline-thumb,
-  .timeline-thumb::after,
+  .timeline-ticks,
+  .timeline-labels,
+  .timeline-position,
   .timeline-chip,
   .timeline-chip::before,
   .timeline-chip::after {

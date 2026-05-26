@@ -127,13 +127,18 @@ window.addEventListener("keydown", (e) => {
 
   switch (e.key) {
     case "j": {
-      // Next paragraph
-      scroller.scrollToIndex(scroller.topVisibleIndex() + 1);
+      // Next chapter — first chapter-num strictly after the top-visible item.
+      const idx = findChapterNum(items, scroller.topVisibleIndex() + 1, +1);
+      scroller.scrollToIndex(idx);
       e.preventDefault();
       break;
     }
     case "k": {
-      scroller.scrollToIndex(Math.max(0, scroller.topVisibleIndex() - 1));
+      // Previous chapter — nearest chapter-num strictly before the top-visible
+      // item. If we're mid-chapter, this snaps to the current chapter's start;
+      // if we're already at a chapter-num, it goes to the previous one.
+      const idx = findChapterNum(items, scroller.topVisibleIndex() - 1, -1);
+      scroller.scrollToIndex(idx);
       e.preventDefault();
       break;
     }
@@ -149,6 +154,15 @@ window.addEventListener("keydown", (e) => {
     }
   }
 });
+
+/** Walk in `step` direction from `from` and return the first chapter-num
+ *  item's index, clamped to the array bounds. */
+function findChapterNum(arr: typeof items, from: number, step: 1 | -1): number {
+  for (let i = from; i >= 0 && i < arr.length; i += step) {
+    if (arr[i]!.kind === "chapter-num") return i;
+  }
+  return step > 0 ? arr.length - 1 : 0;
+}
 
 // ─── Helpers ─────────────────────────────────────────────────────
 async function applyLayout(): Promise<void> {
@@ -180,10 +194,11 @@ function computeConfig(): { config: ColumnConfig; outerWidth: number } {
         lineHeight: 28,
         italicLineHeight: 23,
         paragraphSpacing: 12,
+        poetrySpacing: 3,
         poetryIndentPx: 16,
         bookTitleHeight: 108,
         chapterNumHeight: 96,
-        stanzaBreakHeight: 14,
+        stanzaBreakHeight: 16,
       },
     };
   }
@@ -196,10 +211,11 @@ function computeConfig(): { config: ColumnConfig; outerWidth: number } {
       lineHeight: 29,
       italicLineHeight: 24,
       paragraphSpacing: 14,
+      poetrySpacing: 4,
       poetryIndentPx: 22,
       bookTitleHeight: 144,
       chapterNumHeight: 124,
-      stanzaBreakHeight: 16,
+      stanzaBreakHeight: 18,
     },
   };
 }
@@ -214,6 +230,7 @@ function applyCssVars({ config, outerWidth }: { config: ColumnConfig; outerWidth
   );
   root.setProperty("--line-height", `${config.lineHeight}px`);
   root.setProperty("--paragraph-spacing", `${config.paragraphSpacing}px`);
+  root.setProperty("--poetry-spacing", `${config.poetrySpacing}px`);
   root.setProperty("--poetry-indent", `${config.poetryIndentPx}px`);
   root.setProperty("--book-title-height", `${config.bookTitleHeight}px`);
   root.setProperty("--chapter-num-height", `${config.chapterNumHeight}px`);

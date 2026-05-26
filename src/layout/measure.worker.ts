@@ -107,6 +107,7 @@ self.addEventListener("message", async (e: MessageEvent<WorkerRequest>) => {
         lineHeight,
         italicLineHeight,
         paragraphSpacing,
+        poetrySpacing,
         poetryIndentPx,
         bookTitleHeight,
         chapterNumHeight,
@@ -128,7 +129,7 @@ self.addEventListener("message", async (e: MessageEvent<WorkerRequest>) => {
             break;
           case "poetry": {
             const maxW = Math.max(40, columnWidth - poetryIndentPx * it.indent);
-            h = layout(prepared[i]!, maxW, lineHeight).height + paragraphSpacing;
+            h = layout(prepared[i]!, maxW, lineHeight).height + poetrySpacing;
             break;
           }
           case "prose":

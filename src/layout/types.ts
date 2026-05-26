@@ -7,7 +7,8 @@ export type ColumnConfig = {
   italicFont: string; // ditto for superscriptions
   lineHeight: number; // CSS pixels per line for prose+poetry
   italicLineHeight: number; // ditto for superscriptions
-  paragraphSpacing: number; // gap after prose/poetry/superscription blocks
+  paragraphSpacing: number; // gap after prose blocks and superscriptions
+  poetrySpacing: number; // gap between poetry lines (much tighter)
   poetryIndentPx: number; // px per indent level (q1, q2, q3)
   bookTitleHeight: number; // fixed
   chapterNumHeight: number; // fixed

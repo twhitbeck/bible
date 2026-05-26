@@ -2,23 +2,31 @@ import type { Item } from "../data/flatten.ts";
 import type { Book } from "../data/types.ts";
 
 type Anchor = { y: number; book: string; chapter: number };
+type BookMark = { y: number; bookId: string };
 
 // State machine:
-//   rest      — nothing visible (mobile) / faint thumb (desktop)
-//   scrolling — full thumb + chip; fades back to rest after FADE_DELAY_MS
-//   dragging  — chip enlarged, thumb follows finger, scroll is being scrubbed
-type State = "rest" | "scrolling" | "dragging";
+//   rest      — pills + ticks + position line visible (desktop only); chip hidden
+//   hovering  — chip follows cursor showing the would-jump-to ref (desktop)
+//   scrolling — chip appears at the current scroll position (mobile mostly,
+//               also desktop while the user isn't hovering); fades after FADE_DELAY_MS
+//   dragging  — pointer-driven scrub; chip is at the cursor; scroll follows
+type State = "rest" | "hovering" | "scrolling" | "dragging";
 
 const FADE_DELAY_MS = 900;
+const LABEL_MIN_SPACING_PX = 22;
+const INSET = 4;
 
 export class Timeline {
   private scroller: HTMLElement;
   private root: HTMLDivElement;
   private track: HTMLDivElement;
-  private thumb: HTMLDivElement;
+  private ticksLayer: HTMLDivElement;
+  private labelsLayer: HTMLDivElement;
+  private position: HTMLDivElement;
   private chip: HTMLDivElement;
 
   private anchors: Anchor[] = [];
+  private bookMarks: BookMark[] = [];
   private totalHeight = 0;
   private viewportH = 0;
   private state: State = "rest";
@@ -28,41 +36,56 @@ export class Timeline {
 
   constructor(host: HTMLElement, scroller: HTMLElement) {
     this.scroller = scroller;
-
     this.root = document.createElement("div");
     this.root.className = "timeline";
     this.root.dataset.state = "rest";
 
     this.track = document.createElement("div");
     this.track.className = "timeline-track";
-    this.thumb = document.createElement("div");
-    this.thumb.className = "timeline-thumb";
+
+    this.ticksLayer = document.createElement("div");
+    this.ticksLayer.className = "timeline-ticks";
+
+    this.labelsLayer = document.createElement("div");
+    this.labelsLayer.className = "timeline-labels";
+
+    this.position = document.createElement("div");
+    this.position.className = "timeline-position";
+
     this.chip = document.createElement("div");
     this.chip.className = "timeline-chip";
-    this.chip.textContent = "";
 
-    // Chip sits inside the track so it shares the same coordinate origin as
-    // the thumb — both centered on --thumb-y without any reference-frame skew.
-    this.track.append(this.thumb, this.chip);
+    this.track.append(this.ticksLayer, this.labelsLayer, this.position, this.chip);
     this.root.append(this.track);
     host.appendChild(this.root);
 
     scroller.addEventListener("scroll", this.onScroll, { passive: true });
     this.track.addEventListener("pointerdown", this.onPointerDown);
+    this.track.addEventListener("pointermove", this.onPointerMove);
+    this.track.addEventListener("pointerleave", this.onPointerLeave);
+    // Wheel on the timeline has no scrollable ancestor (scroller is a
+    // sibling), so we forward it manually to keep wheel/trackpad behavior
+    // identical to scrolling over the text.
+    this.track.addEventListener("wheel", this.onWheel, { passive: false });
     window.addEventListener("resize", this.onResize);
     this.onResize();
   }
 
-  /** Called after every relayout. Rebuilds anchors and updates display. */
   setLayout(items: Item[], tops: Float32Array, totalHeight: number, books: Book[]): void {
     this.totalHeight = totalHeight;
     this.anchors = buildAnchors(items, tops, books);
+    this.bookMarks = buildBookMarks(items, tops, books);
+    this.renderTicks();
+    this.renderLabels();
     this.update();
   }
 
   destroy(): void {
     this.scroller.removeEventListener("scroll", this.onScroll);
     this.track.removeEventListener("pointerdown", this.onPointerDown);
+    this.track.removeEventListener("pointermove", this.onPointerMove);
+    this.track.removeEventListener("pointerleave", this.onPointerLeave);
+    this.track.removeEventListener("wheel", this.onWheel);
     window.removeEventListener("resize", this.onResize);
     clearTimeout(this.fadeTimer);
     this.root.remove();
@@ -75,7 +98,8 @@ export class Timeline {
   }
 
   private onScroll = (): void => {
-    if (this.state !== "dragging") {
+    // Hover/drag own the chip; don't override.
+    if (this.state !== "dragging" && this.state !== "hovering") {
       this.setState("scrolling");
       this.scheduleFade();
     }
@@ -89,6 +113,8 @@ export class Timeline {
 
   private onResize = (): void => {
     this.viewportH = this.scroller.clientHeight;
+    // Label visibility depends on track height; recompute.
+    this.renderLabels();
     this.update();
   };
 
@@ -102,69 +128,128 @@ export class Timeline {
   private update(): void {
     if (this.totalHeight <= 0 || this.viewportH <= 0) return;
     const scrollTop = this.scroller.scrollTop;
-    const trackRect = this.track.getBoundingClientRect();
-    const trackH = trackRect.height;
-
-    // Thumb position: linear mapping from scroll to track.
+    const trackH = this.track.getBoundingClientRect().height;
     const scrollMax = Math.max(1, this.totalHeight - this.viewportH);
     const frac = Math.min(1, Math.max(0, scrollTop / scrollMax));
-    // Reserve a little inset so the thumb doesn't clip at the edges.
-    const inset = 4;
-    const usableH = Math.max(0, trackH - inset * 2);
-    const thumbY = inset + frac * usableH;
-    // Single source of truth for the y position; CSS handles centering for
-    // both the thumb (fixed height) and the chip (variable height).
+    const usableH = Math.max(0, trackH - INSET * 2);
+    const thumbY = INSET + frac * usableH;
     this.root.style.setProperty("--thumb-y", `${thumbY}px`);
-
-    // Chip text: current anchor.
-    const anchor = findAnchor(this.anchors, scrollTop);
-    if (anchor) {
-      this.chip.textContent = `${anchor.book} ${anchor.chapter}`;
+    // When the chip is purely scroll-driven (mobile, or desktop scrolling
+    // without hover), park it at the current position line.
+    if (this.state === "scrolling") {
+      this.root.style.setProperty("--chip-y", `${thumbY}px`);
+      this.chip.textContent = this.refTextForY(thumbY);
     }
   }
+
+  /** Map a track-local y back to "Book Chapter" for the chip. */
+  private refTextForY(y: number): string {
+    const trackH = this.track.clientHeight;
+    const usableH = Math.max(1, trackH - INSET * 2);
+    const scrollMax = Math.max(0, this.totalHeight - this.viewportH);
+    const frac = Math.min(1, Math.max(0, (y - INSET) / usableH));
+    const scrollY = frac * scrollMax;
+    const anchor = findAnchor(this.anchors, scrollY);
+    return anchor ? `${anchor.book} ${anchor.chapter}` : "";
+  }
+
+  private onPointerMove = (e: PointerEvent): void => {
+    if (this.activePointer === e.pointerId) {
+      this.scrubTo(e.clientY);
+      return;
+    }
+    // Touch devices don't fire pointermove without a press, so this branch
+    // is effectively mouse-only — exactly what we want for hover preview.
+    if (e.pointerType === "mouse") {
+      const rect = this.track.getBoundingClientRect();
+      const y = e.clientY - rect.top;
+      this.root.style.setProperty("--chip-y", `${y}px`);
+      this.chip.textContent = this.refTextForY(y);
+      this.setState("hovering");
+    }
+  };
+
+  private onPointerLeave = (): void => {
+    if (this.activePointer !== null) return;
+    if (this.state === "hovering") this.setState("rest");
+  };
 
   private onPointerDown = (e: PointerEvent): void => {
     if (this.activePointer !== null) return;
     this.activePointer = e.pointerId;
-    // Pointer capture can throw for synthetic events; production usage is unaffected.
     try {
       this.track.setPointerCapture(e.pointerId);
     } catch {
-      /* ignored */
+      /* synthetic events */
     }
     this.setState("dragging");
     clearTimeout(this.fadeTimer);
-
-    this.track.addEventListener("pointermove", this.onPointerMove);
     this.track.addEventListener("pointerup", this.onPointerUp);
     this.track.addEventListener("pointercancel", this.onPointerUp);
-
     this.scrubTo(e.clientY);
     e.preventDefault();
-  };
-
-  private onPointerMove = (e: PointerEvent): void => {
-    if (e.pointerId !== this.activePointer) return;
-    this.scrubTo(e.clientY);
   };
 
   private onPointerUp = (e: PointerEvent): void => {
     if (e.pointerId !== this.activePointer) return;
     this.activePointer = null;
-    this.track.removeEventListener("pointermove", this.onPointerMove);
     this.track.removeEventListener("pointerup", this.onPointerUp);
     this.track.removeEventListener("pointercancel", this.onPointerUp);
-    this.setState("scrolling");
-    this.scheduleFade();
+    if (e.pointerType === "mouse") {
+      // Mouse still over the track — settle back into hover preview.
+      this.setState("hovering");
+    } else {
+      this.setState("scrolling");
+      this.scheduleFade();
+    }
   };
 
   private scrubTo(clientY: number): void {
     const rect = this.track.getBoundingClientRect();
-    const inset = 4;
-    const usableH = Math.max(1, rect.height - inset * 2);
-    const frac = Math.min(1, Math.max(0, (clientY - rect.top - inset) / usableH));
+    const usableH = Math.max(1, rect.height - INSET * 2);
+    const localY = clientY - rect.top;
+    const frac = Math.min(1, Math.max(0, (localY - INSET) / usableH));
     const scrollMax = Math.max(0, this.totalHeight - this.viewportH);
     this.scroller.scrollTop = frac * scrollMax;
+    // Pin the chip to the finger/cursor during drag.
+    this.root.style.setProperty("--chip-y", `${localY}px`);
+    this.chip.textContent = this.refTextForY(localY);
+  }
+
+  private onWheel = (e: WheelEvent): void => {
+    this.scroller.scrollBy({ left: e.deltaX, top: e.deltaY });
+    e.preventDefault();
+  };
+
+  private renderTicks(): void {
+    this.ticksLayer.replaceChildren();
+    if (this.totalHeight <= 0) return;
+    for (const mark of this.bookMarks) {
+      const el = document.createElement("div");
+      el.className = "timeline-tick";
+      el.style.setProperty("--y", `${(mark.y / this.totalHeight) * 100}%`);
+      this.ticksLayer.appendChild(el);
+    }
+  }
+
+  /** Greedy filter: a book gets a text label only if there's enough vertical
+   *  room next to the previously labeled book — short books degrade to ticks. */
+  private renderLabels(): void {
+    this.labelsLayer.replaceChildren();
+    if (this.totalHeight <= 0) return;
+    const trackH = this.track.clientHeight;
+    if (trackH <= 0) return;
+    let lastY = -Infinity;
+    for (const mark of this.bookMarks) {
+      const yPx = (mark.y / this.totalHeight) * trackH;
+      if (yPx - lastY < LABEL_MIN_SPACING_PX) continue;
+      const el = document.createElement("div");
+      el.className = "timeline-label";
+      el.style.setProperty("--y", `${(mark.y / this.totalHeight) * 100}%`);
+      el.textContent = mark.bookId;
+      this.labelsLayer.appendChild(el);
+      lastY = yPx;
+    }
   }
 }
 
@@ -180,7 +265,18 @@ function buildAnchors(items: Item[], tops: Float32Array, books: Book[]): Anchor[
   return out;
 }
 
-/** Largest anchor index whose y <= scrollTop; null if no anchors. */
+function buildBookMarks(items: Item[], tops: Float32Array, books: Book[]): BookMark[] {
+  const out: BookMark[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i]!;
+    if (it.kind !== "book-title") continue;
+    const book = books[it.bookIdx];
+    if (!book) continue;
+    out.push({ y: tops[i]!, bookId: book.id });
+  }
+  return out;
+}
+
 function findAnchor(anchors: Anchor[], y: number): Anchor | null {
   if (anchors.length === 0) return null;
   if (y < anchors[0]!.y) return anchors[0]!;
