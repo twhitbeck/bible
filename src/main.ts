@@ -23,7 +23,7 @@ const MAX_OUTER_WIDTH = 624;
 const MOBILE_BREAKPOINT = 640;
 
 // ─── DOM scaffolding ─────────────────────────────────────────────
-const app = document.querySelector<HTMLDivElement>("#app");
+const app = document.querySelector<HTMLElement>("#app");
 if (!app) throw new Error("#app not found");
 
 const scrollRegion = document.createElement("div");
@@ -32,6 +32,11 @@ app.appendChild(scrollRegion);
 
 const scrollerEl = document.createElement("div");
 scrollerEl.className = "scroller";
+// Make the scroll viewport keyboard-focusable so PageUp/PageDown and arrow
+// keys behave like a native scrollable region.
+scrollerEl.tabIndex = 0;
+scrollerEl.setAttribute("role", "document");
+scrollerEl.setAttribute("aria-label", "Bible (KJV)");
 const scrollerBody = document.createElement("div");
 scrollerBody.className = "scroller-body";
 scrollerEl.appendChild(scrollerBody);

@@ -42,6 +42,12 @@ export class Timeline {
 
     this.track = document.createElement("div");
     this.track.className = "timeline-track";
+    // Slider semantics — screen readers announce position, keyboard users can
+    // step through chapters with arrow / page / home / end keys.
+    this.track.setAttribute("role", "slider");
+    this.track.setAttribute("aria-label", "Jump to chapter");
+    this.track.setAttribute("aria-orientation", "vertical");
+    this.track.tabIndex = 0;
 
     this.ticksLayer = document.createElement("div");
     this.ticksLayer.className = "timeline-ticks";
@@ -67,6 +73,7 @@ export class Timeline {
     // sibling), so we forward it manually to keep wheel/trackpad behavior
     // identical to scrolling over the text.
     this.track.addEventListener("wheel", this.onWheel, { passive: false });
+    this.track.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("resize", this.onResize);
     this.onResize();
   }
@@ -86,6 +93,7 @@ export class Timeline {
     this.track.removeEventListener("pointermove", this.onPointerMove);
     this.track.removeEventListener("pointerleave", this.onPointerLeave);
     this.track.removeEventListener("wheel", this.onWheel);
+    this.track.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("resize", this.onResize);
     clearTimeout(this.fadeTimer);
     this.root.remove();
@@ -139,6 +147,16 @@ export class Timeline {
     if (this.state === "scrolling") {
       this.root.style.setProperty("--chip-y", `${thumbY}px`);
       this.chip.textContent = this.refTextForY(thumbY);
+    }
+    // ARIA slider value: current chapter index, with the book/chapter as
+    // the user-visible value text.
+    if (this.anchors.length > 0) {
+      const idx = findAnchorIndex(this.anchors, scrollTop);
+      const anchor = this.anchors[idx]!;
+      this.track.setAttribute("aria-valuemin", "0");
+      this.track.setAttribute("aria-valuemax", String(this.anchors.length - 1));
+      this.track.setAttribute("aria-valuenow", String(idx));
+      this.track.setAttribute("aria-valuetext", `${anchor.book} ${anchor.chapter}`);
     }
   }
 
@@ -221,6 +239,42 @@ export class Timeline {
     e.preventDefault();
   };
 
+  /** When the slider has keyboard focus, arrow/page/home/end step through
+   *  chapters — matching the global j/k bindings but operable from within
+   *  the slider per the ARIA pattern. */
+  private onKeyDown = (e: KeyboardEvent): void => {
+    if (this.anchors.length === 0) return;
+    const scrollTop = this.scroller.scrollTop;
+    const cur = findAnchorIndex(this.anchors, scrollTop);
+    let target = cur;
+    switch (e.key) {
+      case "ArrowDown":
+      case "ArrowRight":
+        target = Math.min(this.anchors.length - 1, cur + 1);
+        break;
+      case "ArrowUp":
+      case "ArrowLeft":
+        target = Math.max(0, cur - 1);
+        break;
+      case "PageDown":
+        target = Math.min(this.anchors.length - 1, cur + 10);
+        break;
+      case "PageUp":
+        target = Math.max(0, cur - 10);
+        break;
+      case "Home":
+        target = 0;
+        break;
+      case "End":
+        target = this.anchors.length - 1;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    this.scroller.scrollTop = this.anchors[target]!.y;
+  };
+
   private renderTicks(): void {
     this.ticksLayer.replaceChildren();
     if (this.totalHeight <= 0) return;
@@ -279,7 +333,12 @@ function buildBookMarks(items: Item[], tops: Float32Array, books: Book[]): BookM
 
 function findAnchor(anchors: Anchor[], y: number): Anchor | null {
   if (anchors.length === 0) return null;
-  if (y < anchors[0]!.y) return anchors[0]!;
+  return anchors[findAnchorIndex(anchors, y)] ?? null;
+}
+
+function findAnchorIndex(anchors: Anchor[], y: number): number {
+  if (anchors.length === 0) return -1;
+  if (y < anchors[0]!.y) return 0;
   let lo = 0;
   let hi = anchors.length;
   while (lo < hi) {
@@ -287,5 +346,5 @@ function findAnchor(anchors: Anchor[], y: number): Anchor | null {
     if (anchors[mid]!.y <= y) lo = mid + 1;
     else hi = mid;
   }
-  return anchors[Math.max(0, lo - 1)] ?? null;
+  return Math.max(0, lo - 1);
 }
