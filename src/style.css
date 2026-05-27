@@ -154,8 +154,7 @@ body {
 
 .book-title {
   height: var(--book-title-height);
-  font-family: "EB Garamond", Georgia, serif;
-  font-size: 44px;
+  font-size: var(--book-title-font);
   font-weight: 500;
   font-feature-settings:
     "smcp" 1,
@@ -166,14 +165,15 @@ body {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: 28px;
+  /* ~0.64em — keeps the baseline rising off the bottom edge of the band
+     proportionally as font size changes. */
+  padding-bottom: 0.64em;
   color: var(--color-ink);
 }
 
 .chapter-num {
   height: var(--chapter-num-height);
-  font-family: "EB Garamond", Georgia, serif;
-  font-size: 78px;
+  font-size: var(--chapter-num-font);
   font-weight: 400;
   font-feature-settings: "onum" 1;
   color: var(--color-accent);
@@ -227,7 +227,6 @@ body {
 /* ── Inline runs ───────────────────────────────────────────────────── */
 
 .verse-num {
-  font-family: "EB Garamond", Georgia, serif;
   font-size: 0.62em;
   font-weight: 500;
   font-feature-settings: "lnum" 1;
@@ -249,32 +248,6 @@ em {
      subset does). Real smcp is rendered when available. */
   font-variant-caps: all-small-caps;
   letter-spacing: 0.04em;
-}
-
-/* ── Mobile breakpoint ─────────────────────────────────────────────── */
-
-@media (max-width: 639px) {
-  :root {
-    --column-width: 100vw;
-    --pad-left: 22px;
-    --pad-right: 22px;
-    --body-font: 18px/1.55 "EB Garamond", Georgia, serif;
-    --italic-font: italic 16px/1.45 "EB Garamond", Georgia, serif;
-    --line-height: 28px;
-    --paragraph-spacing: 12px;
-    --poetry-spacing: 3px;
-    --poetry-indent: 16px;
-    --book-title-height: 108px;
-    --chapter-num-height: 96px;
-    --stanza-break-height: 14px;
-  }
-  .book-title {
-    font-size: 34px;
-    padding-bottom: 20px;
-  }
-  .chapter-num {
-    font-size: 58px;
-  }
 }
 
 /* ── Timeline scrollbar ─────────────────────────────────────────────── */
@@ -358,7 +331,6 @@ em {
   right: 18px;
   top: var(--y, 0);
   transform: translateY(-50%);
-  font-family: "EB Garamond", Georgia, serif;
   font-size: 11px;
   font-feature-settings: "smcp" 1;
   font-variant-caps: all-small-caps;
@@ -415,7 +387,6 @@ em {
   background: var(--color-bg);
   border: 1px solid var(--color-rule);
   border-radius: 8px;
-  font-family: "EB Garamond", Georgia, serif;
   font-size: 14px;
   line-height: 1.2;
   font-feature-settings:
@@ -484,7 +455,6 @@ em {
   color: var(--color-bg);
   border: 0;
   border-radius: 999px;
-  font-family: "EB Garamond", Georgia, serif;
   font-size: 14px;
   letter-spacing: 0.02em;
   cursor: pointer;

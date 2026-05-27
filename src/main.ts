@@ -18,14 +18,67 @@ import {
 } from "./view/anchor.ts";
 
 const BIBLE_URL = "/bible-kjv.json";
-const MAX_OUTER_WIDTH = 624;
-const MOBILE_BREAKPOINT = 640;
-// Must match --pad-left / --pad-right in style.css.
-const PAD_DESKTOP = 48;
-const PAD_MOBILE = 44;
+const MOBILE_BREAKPOINT_PX = 640;
 const FONT_FAMILY = "'EB Garamond', Georgia, serif";
 // Bump to invalidate caches when the measurement pipeline or cache key changes.
-const LAYOUT_CACHE_SCHEMA = 7;
+const LAYOUT_CACHE_SCHEMA = 8;
+
+// ─── Typography ──────────────────────────────────────────────────────
+//
+// Edit BREAKPOINTS to change the reading face. Italic size and line
+// heights derive from bodyFontSize via RATIO; display headers and
+// inter-paragraph spacing are tuned independently per breakpoint
+// because mobile favors a more compact rhythm than pure ratios would
+// give.
+//
+// To change the body font:    edit BREAKPOINTS.{desktop,mobile}.bodyFontSize
+// To change the font family:  edit FONT_FAMILY above
+// To change column width:     edit columnPad / maxColumnWidth
+
+type Breakpoint = {
+  bodyFontSize: number;
+  columnPad: number;
+  maxColumnWidth: number;
+  paragraphSpacing: number;
+  poetrySpacing: number;
+  poetryIndent: number;
+  stanzaBreakHeight: number;
+  bookTitle: { fontSize: number; height: number };
+  chapterNum: { fontSize: number; height: number };
+};
+
+const BREAKPOINTS: { desktop: Breakpoint; mobile: Breakpoint } = {
+  desktop: {
+    bodyFontSize: 19,
+    columnPad: 48,
+    maxColumnWidth: 624,
+    paragraphSpacing: 14,
+    poetrySpacing: 4,
+    poetryIndent: 22,
+    stanzaBreakHeight: 18,
+    bookTitle: { fontSize: 44, height: 144 },
+    chapterNum: { fontSize: 78, height: 124 },
+  },
+  mobile: {
+    bodyFontSize: 18,
+    columnPad: 44,
+    maxColumnWidth: Infinity,
+    paragraphSpacing: 12,
+    poetrySpacing: 3,
+    poetryIndent: 16,
+    stanzaBreakHeight: 16,
+    bookTitle: { fontSize: 34, height: 108 },
+    chapterNum: { fontSize: 58, height: 96 },
+  },
+};
+
+// Body-font-relative ratios for typographic rhythm. Tuned for EB Garamond
+// at 18–19 px; same ratios at every breakpoint.
+const RATIO = {
+  italicFontSize: 0.9,
+  lineHeight: 1.54,
+  italicLineHeight: 1.27,
+};
 
 const app = document.querySelector<HTMLElement>("#app");
 if (!app) throw new Error("#app not found");
@@ -174,6 +227,7 @@ function contentFingerprint(): string {
 }
 
 function layoutCacheKey(cfg: ResolvedConfig): string {
+  // Anything that affects rendered heights belongs in here.
   return [
     `v${LAYOUT_CACHE_SCHEMA}`,
     BIBLE_URL,
@@ -182,6 +236,12 @@ function layoutCacheKey(cfg: ResolvedConfig): string {
     cfg.italicFontSize,
     cfg.lineHeight,
     cfg.italicLineHeight,
+    cfg.paragraphSpacing,
+    cfg.poetrySpacing,
+    cfg.poetryIndent,
+    cfg.fixedHeights.bookTitle,
+    cfg.fixedHeights.chapterNum,
+    cfg.fixedHeights.stanzaBreak,
     contentFingerprint(),
   ].join("::");
 }
@@ -195,7 +255,9 @@ type ResolvedConfig = {
   italicLineHeight: number;
   paragraphSpacing: number;
   poetrySpacing: number;
-  poetryIndentPx: number;
+  poetryIndent: number;
+  bookTitleFontSize: number;
+  chapterNumFontSize: number;
   fixedHeights: {
     bookTitle: number;
     chapterNum: number;
@@ -205,34 +267,26 @@ type ResolvedConfig = {
 
 function computeConfig(): ResolvedConfig {
   const viewport = window.innerWidth;
-  const outer = Math.min(viewport, MAX_OUTER_WIDTH);
-  const mobile = viewport < MOBILE_BREAKPOINT;
-  const columnWidth = outer - (mobile ? PAD_MOBILE : PAD_DESKTOP);
-  if (mobile) {
-    return {
-      outerWidth: outer,
-      columnWidth,
-      bodyFontSize: 18,
-      italicFontSize: 16,
-      lineHeight: 28,
-      italicLineHeight: 23,
-      paragraphSpacing: 12,
-      poetrySpacing: 3,
-      poetryIndentPx: 16,
-      fixedHeights: { bookTitle: 108, chapterNum: 96, stanzaBreak: 16 },
-    };
-  }
+  const bp = viewport < MOBILE_BREAKPOINT_PX ? BREAKPOINTS.mobile : BREAKPOINTS.desktop;
+  const outer = Math.min(viewport, bp.maxColumnWidth);
+  const body = bp.bodyFontSize;
   return {
     outerWidth: outer,
-    columnWidth,
-    bodyFontSize: 19,
-    italicFontSize: 17,
-    lineHeight: 29,
-    italicLineHeight: 24,
-    paragraphSpacing: 14,
-    poetrySpacing: 4,
-    poetryIndentPx: 22,
-    fixedHeights: { bookTitle: 144, chapterNum: 124, stanzaBreak: 18 },
+    columnWidth: outer - bp.columnPad,
+    bodyFontSize: body,
+    italicFontSize: Math.round(body * RATIO.italicFontSize),
+    lineHeight: Math.round(body * RATIO.lineHeight),
+    italicLineHeight: Math.round(body * RATIO.italicLineHeight),
+    paragraphSpacing: bp.paragraphSpacing,
+    poetrySpacing: bp.poetrySpacing,
+    poetryIndent: bp.poetryIndent,
+    bookTitleFontSize: bp.bookTitle.fontSize,
+    chapterNumFontSize: bp.chapterNum.fontSize,
+    fixedHeights: {
+      bookTitle: bp.bookTitle.height,
+      chapterNum: bp.chapterNum.height,
+      stanzaBreak: bp.stanzaBreakHeight,
+    },
   };
 }
 
@@ -247,7 +301,9 @@ function applyCssVars(cfg: ResolvedConfig): void {
   root.setProperty("--line-height", `${cfg.lineHeight}px`);
   root.setProperty("--paragraph-spacing", `${cfg.paragraphSpacing}px`);
   root.setProperty("--poetry-spacing", `${cfg.poetrySpacing}px`);
-  root.setProperty("--poetry-indent", `${cfg.poetryIndentPx}px`);
+  root.setProperty("--poetry-indent", `${cfg.poetryIndent}px`);
+  root.setProperty("--book-title-font", `${cfg.bookTitleFontSize}px`);
+  root.setProperty("--chapter-num-font", `${cfg.chapterNumFontSize}px`);
   root.setProperty("--book-title-height", `${cfg.fixedHeights.bookTitle}px`);
   root.setProperty("--chapter-num-height", `${cfg.fixedHeights.chapterNum}px`);
   root.setProperty("--stanza-break-height", `${cfg.fixedHeights.stanzaBreak}px`);
