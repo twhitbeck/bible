@@ -142,14 +142,13 @@ export class Timeline {
     const usableH = Math.max(0, trackH - INSET * 2);
     const thumbY = INSET + frac * usableH;
     this.root.style.setProperty("--thumb-y", `${thumbY}px`);
-    // When the chip is purely scroll-driven (mobile, or desktop scrolling
-    // without hover), park it at the current position line.
     if (this.state === "scrolling") {
       this.setChipY(thumbY);
-      this.chip.textContent = this.refTextForY(thumbY);
+      // Look the chip text up directly from scrollTop. Round-tripping through
+      // thumbY loses sub-pixel precision (BCR is float, clientHeight is integer)
+      // and can land the chip in the previous chapter's anchor range.
+      this.chip.textContent = this.refTextForScroll(scrollTop);
     }
-    // ARIA slider value: current chapter index, with the book/chapter as
-    // the user-visible value text.
     if (this.anchors.length > 0) {
       const idx = findAnchorIndex(this.anchors, scrollTop);
       const anchor = this.anchors[idx]!;
@@ -171,13 +170,16 @@ export class Timeline {
     this.root.style.setProperty("--chip-y", `${clamped}px`);
   }
 
-  /** Map a track-local y back to "Book Chapter" for the chip. */
+  /** Map a track-local y back to "Book Chapter" for hover/drag preview. */
   private refTextForY(y: number): string {
     const trackH = this.track.clientHeight;
     const usableH = Math.max(1, trackH - INSET * 2);
     const scrollMax = Math.max(0, this.totalHeight - this.viewportH);
     const frac = Math.min(1, Math.max(0, (y - INSET) / usableH));
-    const scrollY = frac * scrollMax;
+    return this.refTextForScroll(frac * scrollMax);
+  }
+
+  private refTextForScroll(scrollY: number): string {
     const anchor = findAnchor(this.anchors, scrollY);
     return anchor ? `${anchor.book} ${anchor.chapter}` : "";
   }
@@ -240,8 +242,6 @@ export class Timeline {
     const frac = Math.min(1, Math.max(0, (localY - INSET) / usableH));
     const scrollMax = Math.max(0, this.totalHeight - this.viewportH);
     this.scroller.scrollTop = frac * scrollMax;
-    // Pin the chip to the finger/cursor during drag (clamped to stay inside
-    // the track so it can't overflow at extremes).
     this.setChipY(localY);
     this.chip.textContent = this.refTextForY(localY);
   }

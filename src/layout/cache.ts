@@ -1,40 +1,53 @@
 /**
- * IndexedDB cache for prepared pretext output. Persists the per-item
- * widths/break-data across sessions so a warm load skips the `prepare`
- * pass. Single object store; one record per (font, content) pair.
+ * IndexedDB cache for the measured layout (tops + heights). On a warm
+ * load we skip the ~800 ms DOM-measure pass entirely and read back the
+ * Float32Arrays in a few ms.
  *
- * All operations are best-effort — IDB can fail in private mode, on
- * quota errors, or in obscure environments. Every helper returns either
- * a value or null/void; callers fall back to the un-cached path.
+ * Best-effort: any IDB failure (private mode, quota, missing API) returns
+ * null and the caller falls back to fresh measurement.
  */
 
-const DB_NAME = "bible-prepared";
+const DB_NAME = "bible-layout";
 const DB_VERSION = 1;
-const STORE = "prepared";
+const STORE = "layout";
+
+export type CachedLayout = {
+  tops: Float32Array;
+  heights: Float32Array;
+  totalHeight: number;
+};
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
-      if (!db.objectStoreNames.contains(STORE)) {
-        db.createObjectStore(STORE);
-      }
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
 }
 
-export async function getCached(key: string): Promise<unknown[] | null> {
+export async function getCachedLayout(key: string): Promise<CachedLayout | null> {
   try {
     const db = await openDb();
-    return await new Promise<unknown[] | null>((resolve, reject) => {
+    return await new Promise<CachedLayout | null>((resolve, reject) => {
       const tx = db.transaction(STORE, "readonly");
       const req = tx.objectStore(STORE).get(key);
       req.onsuccess = () => {
         const v = req.result;
-        resolve(Array.isArray(v) ? v : null);
+        if (
+          v &&
+          typeof v === "object" &&
+          v.tops instanceof Float32Array &&
+          v.heights instanceof Float32Array &&
+          typeof v.totalHeight === "number"
+        ) {
+          resolve(v as CachedLayout);
+        } else {
+          resolve(null);
+        }
       };
       req.onerror = () => reject(req.error);
     });
@@ -43,7 +56,7 @@ export async function getCached(key: string): Promise<unknown[] | null> {
   }
 }
 
-export async function setCached(key: string, value: unknown[]): Promise<void> {
+export async function setCachedLayout(key: string, value: CachedLayout): Promise<void> {
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
@@ -53,15 +66,11 @@ export async function setCached(key: string, value: unknown[]): Promise<void> {
       tx.onerror = () => reject(tx.error);
     });
   } catch {
-    /* quota / private mode / etc. — ignore */
+    /* quota / private mode — ignore */
   }
 }
 
-/**
- * Drop everything except the entry matching `keepKey`. Called after a
- * successful write to keep the DB from accumulating stale entries when
- * fonts or content change between sessions.
- */
+/** Drop everything except the entry matching `keepKey`. */
 export async function pruneOthers(keepKey: string): Promise<void> {
   try {
     const db = await openDb();
@@ -70,9 +79,7 @@ export async function pruneOthers(keepKey: string): Promise<void> {
       const store = tx.objectStore(STORE);
       const req = store.getAllKeys();
       req.onsuccess = () => {
-        for (const k of req.result) {
-          if (k !== keepKey) store.delete(k);
-        }
+        for (const k of req.result) if (k !== keepKey) store.delete(k);
       };
       req.onerror = () => reject(req.error);
       tx.oncomplete = () => resolve();

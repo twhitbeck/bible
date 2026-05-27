@@ -54,11 +54,6 @@ export class Scroller {
     this.container.scrollTop = top;
   }
 
-  /** Number of DOM nodes currently in the viewport — exposed for diagnostics. */
-  renderedCount(): number {
-    return this.rendered.size;
-  }
-
   private onScroll = (): void => {
     if (this.rafPending) return;
     this.rafPending = true;

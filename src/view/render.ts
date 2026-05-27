@@ -15,6 +15,8 @@ export function renderItem(item: Item): HTMLElement {
       el.className = "chapter-num";
       el.id = `ch-${item.bookIdx}-${item.chapter}`;
       el.textContent = String(item.chapter);
+      // Heading-navigation in screen readers otherwise announces just "5".
+      el.setAttribute("aria-label", `Chapter ${item.chapter}`);
       return el;
     }
     case "superscription": {

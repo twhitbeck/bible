@@ -13,9 +13,6 @@
     "lint": "oxlint",
     "lint:fix": "oxlint --fix"
   },
-  "dependencies": {
-    "@chenglou/pretext": "^0.0.7"
-  },
   "devDependencies": {
     "oxfmt": "^0.51.0",
     "oxlint": "^1.66.0",

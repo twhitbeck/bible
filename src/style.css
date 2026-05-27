@@ -15,7 +15,8 @@
   src: url("/fonts/eb-garamond-italic.woff2") format("woff2");
 }
 
-/* ── Tokens — JS keeps these in sync with what the worker measured ─── */
+/* ── Tokens — JS updates these per breakpoint so DOM measurement and
+   render share the same metrics. ─────────────────────────────────── */
 
 :root {
   color-scheme: light dark;
@@ -88,7 +89,9 @@ body {
   background: var(--color-bg);
   color: var(--color-ink);
   font: var(--body-font);
-  font-feature-settings: "kern" 1, "liga" 1;
+  font-feature-settings:
+    "kern" 1,
+    "liga" 1;
 }
 
 #app {
@@ -119,10 +122,13 @@ body {
   touch-action: pan-y;
   scrollbar-width: none;
   padding-bottom: env(safe-area-inset-bottom);
-  /* The scroller is the whole reading surface; an outline around it has no
-     useful direction-of-travel signal — the keyboard binds (j/k/PgUp/PgDn)
-     are what tell the user they're in the reading area. */
-  outline: none;
+}
+.scroller:focus-visible {
+  /* Inset ring so keyboard users can see they have the reading surface
+     focused (j/k step through chapters, Home/End jump to extremes). */
+  outline: 2px solid var(--color-accent);
+  outline-offset: -4px;
+  border-radius: 4px;
 }
 .scroller::-webkit-scrollbar {
   display: none;
@@ -151,7 +157,9 @@ body {
   font-family: "EB Garamond", Georgia, serif;
   font-size: 44px;
   font-weight: 500;
-  font-feature-settings: "smcp" 1, "kern" 1;
+  font-feature-settings:
+    "smcp" 1,
+    "kern" 1;
   letter-spacing: 0.08em;
   text-align: center;
   margin: 0;
@@ -182,7 +190,7 @@ body {
   text-align: center;
   color: var(--color-muted);
   margin: 0;
-  padding-bottom: calc(var(--paragraph-spacing) + 4px);
+  padding-bottom: var(--paragraph-spacing);
 }
 
 /* ── Body text (prose, poetry) ─────────────────────────────────────── */
@@ -410,7 +418,9 @@ em {
   font-family: "EB Garamond", Georgia, serif;
   font-size: 14px;
   line-height: 1.2;
-  font-feature-settings: "smcp" 1, "lnum" 1;
+  font-feature-settings:
+    "smcp" 1,
+    "lnum" 1;
   letter-spacing: 0.04em;
   color: var(--color-ink);
   white-space: nowrap;
