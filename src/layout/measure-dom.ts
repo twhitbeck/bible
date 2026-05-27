@@ -9,12 +9,12 @@ import type { Item } from "../data/flatten.ts";
 import { renderItem } from "../view/render.ts";
 
 export type LayoutResult = {
-  tops: Float32Array;
-  heights: Float32Array;
+  tops: Float64Array;
+  heights: Float64Array;
   totalHeight: number;
 };
 
-export type FixedHeights = {
+type FixedHeights = {
   bookTitle: number;
   chapterNum: number;
   stanzaBreak: number;
@@ -26,7 +26,7 @@ export function measureItemsInDom(
   fixed: FixedHeights,
 ): LayoutResult {
   const n = items.length;
-  const heights = new Float32Array(n);
+  const heights = new Float64Array(n);
   const els: (HTMLElement | null)[] = Array.from({ length: n }, () => null);
 
   // Build all variable-height items in one fragment so the browser only
@@ -66,7 +66,7 @@ export function measureItemsInDom(
     if (el) scrollerBody.removeChild(el);
   }
 
-  const tops = new Float32Array(n);
+  const tops = new Float64Array(n);
   let y = 0;
   for (let i = 0; i < n; i++) {
     tops[i] = y;

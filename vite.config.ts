@@ -10,6 +10,7 @@ export default defineConfig({
     __SW_CACHE__: JSON.stringify(buildId),
   },
   build: {
+    target: "es2023",
     rollupOptions: {
       input: {
         main: "index.html",

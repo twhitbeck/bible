@@ -1,7 +1,7 @@
 import "./style.css";
 import { loadBible } from "./data/loader.ts";
 import { flatten } from "./data/flatten.ts";
-import { measureItemsInDom, type FixedHeights } from "./layout/measure-dom.ts";
+import { measureItemsInDom, type LayoutResult } from "./layout/measure-dom.ts";
 import { getCachedLayout, setCachedLayout, pruneOthers } from "./layout/cache.ts";
 import { Scroller } from "./view/scroller.ts";
 import { Timeline } from "./view/timeline.ts";
@@ -23,8 +23,9 @@ const MOBILE_BREAKPOINT = 640;
 // Must match --pad-left / --pad-right in style.css.
 const PAD_DESKTOP = 48;
 const PAD_MOBILE = 44;
-// Bump to invalidate caches when the measurement pipeline or font set changes.
-const LAYOUT_CACHE_SCHEMA = 5;
+const FONT_FAMILY = "'EB Garamond', Georgia, serif";
+// Bump to invalidate caches when the measurement pipeline or cache key changes.
+const LAYOUT_CACHE_SCHEMA = 7;
 
 const app = document.querySelector<HTMLElement>("#app");
 if (!app) throw new Error("#app not found");
@@ -82,21 +83,6 @@ async function handleResize(): Promise<void> {
   scroller.restoreAnchor(anchorIdx, anchorOff);
 }
 
-// Polyfill scrollend for browsers that lack it (Safari < 18).
-if (!("onscrollend" in window)) {
-  let timer = 0;
-  scrollerEl.addEventListener(
-    "scroll",
-    () => {
-      clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        scrollerEl.dispatchEvent(new Event("scrollend"));
-      }, 120);
-    },
-    { passive: true },
-  );
-}
-
 let lastSavedRef: Ref | null = null;
 scrollerEl.addEventListener("scrollend", saveCurrentRef);
 
@@ -125,12 +111,12 @@ window.addEventListener("keydown", (e) => {
     return;
 
   switch (e.key) {
-    case "j": {
+    case "]": {
       scroller.scrollToIndex(findChapterNum(items, scroller.topVisibleIndex() + 1, +1));
       e.preventDefault();
       break;
     }
-    case "k": {
+    case "[": {
       scroller.scrollToIndex(findChapterNum(items, scroller.topVisibleIndex() - 1, -1));
       e.preventDefault();
       break;
@@ -162,115 +148,109 @@ async function applyLayout(): Promise<void> {
   // they pick up the new font/width.
   await new Promise<void>((r) => requestAnimationFrame(() => r()));
 
-  const fullKey = `${layoutCacheKey(cfg)}::${contentFingerprint(items)}`;
-  const cached = fontConfirmed ? await getCachedLayout(fullKey) : null;
-  const result =
-    cached && cached.heights.length === items.length
-      ? cached
-      : measureItemsInDom(items, scrollerBody, fixedHeightsOf(cfg));
-
-  if (result !== cached && fontConfirmed) {
-    void (async () => {
-      await setCachedLayout(fullKey, result);
-      await pruneOthers(fullKey);
-    })();
+  const key = layoutCacheKey(cfg);
+  const cached = fontConfirmed ? await getCachedLayout(key) : null;
+  let result: LayoutResult;
+  if (cached && cached.heights.length === items.length) {
+    result = cached;
+  } else {
+    result = measureItemsInDom(items, scrollerBody, cfg.fixedHeights);
+    if (fontConfirmed) void persistLayout(key, result);
   }
 
   scroller.setLayout(items, result.tops, result.heights, result.totalHeight);
   timeline.setLayout(items, result.tops, result.totalHeight, bible.books);
 }
 
-function fixedHeightsOf(cfg: ResolvedConfig): FixedHeights {
-  return {
-    bookTitle: cfg.bookTitleHeight,
-    chapterNum: cfg.chapterNumHeight,
-    stanzaBreak: cfg.stanzaBreakHeight,
-  };
+async function persistLayout(key: string, layout: LayoutResult): Promise<void> {
+  await setCachedLayout(key, layout);
+  await pruneOthers(key);
 }
 
-function contentFingerprint(items: ReturnType<typeof flatten>): string {
+function contentFingerprint(): string {
   let len = 0;
   for (const it of items) if ("plainText" in it) len += it.plainText.length;
   return `${items.length}.${len}`;
 }
 
 function layoutCacheKey(cfg: ResolvedConfig): string {
-  return `v${LAYOUT_CACHE_SCHEMA}::${BIBLE_URL}::${cfg.columnWidth}::${cfg.bodyFont}::${cfg.italicFont}`;
+  return [
+    `v${LAYOUT_CACHE_SCHEMA}`,
+    BIBLE_URL,
+    cfg.columnWidth,
+    cfg.bodyFontSize,
+    cfg.italicFontSize,
+    cfg.lineHeight,
+    cfg.italicLineHeight,
+    contentFingerprint(),
+  ].join("::");
 }
 
 type ResolvedConfig = {
   outerWidth: number;
   columnWidth: number;
-  bodyFont: string;
-  italicFont: string;
+  bodyFontSize: number;
+  italicFontSize: number;
   lineHeight: number;
   italicLineHeight: number;
   paragraphSpacing: number;
   poetrySpacing: number;
   poetryIndentPx: number;
-  bookTitleHeight: number;
-  chapterNumHeight: number;
-  stanzaBreakHeight: number;
+  fixedHeights: {
+    bookTitle: number;
+    chapterNum: number;
+    stanzaBreak: number;
+  };
 };
 
 function computeConfig(): ResolvedConfig {
   const viewport = window.innerWidth;
   const outer = Math.min(viewport, MAX_OUTER_WIDTH);
   const mobile = viewport < MOBILE_BREAKPOINT;
-  const text = outer - (mobile ? PAD_MOBILE : PAD_DESKTOP);
+  const columnWidth = outer - (mobile ? PAD_MOBILE : PAD_DESKTOP);
   if (mobile) {
     return {
       outerWidth: outer,
-      columnWidth: text,
-      bodyFont: "18px 'EB Garamond', Georgia, serif",
-      italicFont: "italic 16px 'EB Garamond', Georgia, serif",
+      columnWidth,
+      bodyFontSize: 18,
+      italicFontSize: 16,
       lineHeight: 28,
       italicLineHeight: 23,
       paragraphSpacing: 12,
       poetrySpacing: 3,
       poetryIndentPx: 16,
-      bookTitleHeight: 108,
-      chapterNumHeight: 96,
-      stanzaBreakHeight: 16,
+      fixedHeights: { bookTitle: 108, chapterNum: 96, stanzaBreak: 16 },
     };
   }
   return {
     outerWidth: outer,
-    columnWidth: text,
-    bodyFont: "19px 'EB Garamond', Georgia, serif",
-    italicFont: "italic 17px 'EB Garamond', Georgia, serif",
+    columnWidth,
+    bodyFontSize: 19,
+    italicFontSize: 17,
     lineHeight: 29,
     italicLineHeight: 24,
     paragraphSpacing: 14,
     poetrySpacing: 4,
     poetryIndentPx: 22,
-    bookTitleHeight: 144,
-    chapterNumHeight: 124,
-    stanzaBreakHeight: 18,
+    fixedHeights: { bookTitle: 144, chapterNum: 124, stanzaBreak: 18 },
   };
 }
 
 function applyCssVars(cfg: ResolvedConfig): void {
   const root = document.documentElement.style;
   root.setProperty("--column-width", `${cfg.outerWidth}px`);
-  root.setProperty("--body-font", expandFontWithLineHeight(cfg.bodyFont, cfg.lineHeight));
-  root.setProperty("--italic-font", expandFontWithLineHeight(cfg.italicFont, cfg.italicLineHeight));
+  root.setProperty("--body-font", `${cfg.bodyFontSize}px/${cfg.lineHeight}px ${FONT_FAMILY}`);
+  root.setProperty(
+    "--italic-font",
+    `italic ${cfg.italicFontSize}px/${cfg.italicLineHeight}px ${FONT_FAMILY}`,
+  );
   root.setProperty("--line-height", `${cfg.lineHeight}px`);
   root.setProperty("--paragraph-spacing", `${cfg.paragraphSpacing}px`);
   root.setProperty("--poetry-spacing", `${cfg.poetrySpacing}px`);
   root.setProperty("--poetry-indent", `${cfg.poetryIndentPx}px`);
-  root.setProperty("--book-title-height", `${cfg.bookTitleHeight}px`);
-  root.setProperty("--chapter-num-height", `${cfg.chapterNumHeight}px`);
-  root.setProperty("--stanza-break-height", `${cfg.stanzaBreakHeight}px`);
-}
-
-function expandFontWithLineHeight(font: string, lineHeight: number): string {
-  const m = /^(italic\s+)?(\d+(?:\.\d+)?)px\s+(.*)$/.exec(font);
-  if (!m) return font;
-  const italic = m[1] ?? "";
-  const size = m[2];
-  const rest = m[3];
-  return `${italic}${size}px/${lineHeight}px ${rest}`;
+  root.setProperty("--book-title-height", `${cfg.fixedHeights.bookTitle}px`);
+  root.setProperty("--chapter-num-height", `${cfg.fixedHeights.chapterNum}px`);
+  root.setProperty("--stanza-break-height", `${cfg.fixedHeights.stanzaBreak}px`);
 }
 
 registerServiceWorker();

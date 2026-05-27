@@ -12,8 +12,8 @@ const DB_VERSION = 1;
 const STORE = "layout";
 
 export type CachedLayout = {
-  tops: Float32Array;
-  heights: Float32Array;
+  tops: Float64Array;
+  heights: Float64Array;
   totalHeight: number;
 };
 
@@ -40,8 +40,8 @@ export async function getCachedLayout(key: string): Promise<CachedLayout | null>
         if (
           v &&
           typeof v === "object" &&
-          v.tops instanceof Float32Array &&
-          v.heights instanceof Float32Array &&
+          v.tops instanceof Float64Array &&
+          v.heights instanceof Float64Array &&
           typeof v.totalHeight === "number"
         ) {
           resolve(v as CachedLayout);

@@ -78,7 +78,7 @@ export class Timeline {
     this.onResize();
   }
 
-  setLayout(items: Item[], tops: Float32Array, totalHeight: number, books: Book[]): void {
+  setLayout(items: Item[], tops: Float64Array, totalHeight: number, books: Book[]): void {
     this.totalHeight = totalHeight;
     this.anchors = buildAnchors(items, tops, books);
     this.bookMarks = buildBookMarks(items, tops, books);
@@ -328,7 +328,7 @@ export class Timeline {
   }
 }
 
-function buildAnchors(items: Item[], tops: Float32Array, books: Book[]): Anchor[] {
+function buildAnchors(items: Item[], tops: Float64Array, books: Book[]): Anchor[] {
   const out: Anchor[] = [];
   for (let i = 0; i < items.length; i++) {
     const it = items[i]!;
@@ -340,7 +340,7 @@ function buildAnchors(items: Item[], tops: Float32Array, books: Book[]): Anchor[
   return out;
 }
 
-function buildBookMarks(items: Item[], tops: Float32Array, books: Book[]): BookMark[] {
+function buildBookMarks(items: Item[], tops: Float64Array, books: Book[]): BookMark[] {
   const out: BookMark[] = [];
   for (let i = 0; i < items.length; i++) {
     const it = items[i]!;

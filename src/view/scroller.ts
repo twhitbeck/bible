@@ -5,8 +5,8 @@ const BUFFER_PX = 800; // render this much above and below the visible viewport
 
 export class Scroller {
   private items: Item[] = [];
-  private tops: Float32Array = new Float32Array(0);
-  private heights: Float32Array = new Float32Array(0);
+  private tops: Float64Array = new Float64Array(0);
+  private heights: Float64Array = new Float64Array(0);
   private rendered = new Map<number, HTMLElement>();
   private rafPending = false;
 
@@ -19,7 +19,7 @@ export class Scroller {
     container.addEventListener("scroll", this.onScroll, { passive: true });
   }
 
-  setLayout(items: Item[], tops: Float32Array, heights: Float32Array, totalHeight: number): void {
+  setLayout(items: Item[], tops: Float64Array, heights: Float64Array, totalHeight: number): void {
     this.items = items;
     this.tops = tops;
     this.heights = heights;
@@ -95,7 +95,7 @@ export class Scroller {
 }
 
 /** Largest index `i` such that `tops[i] <= y`. Returns 0 if y is before the first item. */
-function findIndexAtY(tops: Float32Array, y: number): number {
+function findIndexAtY(tops: Float64Array, y: number): number {
   if (y <= 0 || tops.length === 0) return 0;
   let lo = 0;
   let hi = tops.length;

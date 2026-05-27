@@ -117,7 +117,7 @@ body {
 .scroller {
   flex: 1 1 auto;
   overflow-y: auto;
-  overflow-x: hidden;
+  overflow-x: clip;
   overscroll-behavior: contain;
   touch-action: pan-y;
   scrollbar-width: none;
@@ -125,7 +125,7 @@ body {
 }
 .scroller:focus-visible {
   /* Inset ring so keyboard users can see they have the reading surface
-     focused (j/k step through chapters, Home/End jump to extremes). */
+     focused ([/] step through chapters, Home/End jump to extremes). */
   outline: 2px solid var(--color-accent);
   outline-offset: -4px;
   border-radius: 4px;
